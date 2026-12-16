@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=0.56, maximum-scale=0.56, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="Touhou 7: Perfect Cherry Blossom" />
+    <meta name="theme-color" content="#050509" />
+    <title>Touhou 7: Perfect Cherry Blossom</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="src/th07.css" />
+    <style>
+      #app {
+        margin-top: 60px !important;
+      }
+      #m-controls {
+        position: fixed; top: 10px; right: 16px; z-index: 1001;
+        background: transparent; color: #fff; padding: 10px 14px;
+        text-shadow: 1px 1px 2px #000;
+        font-family: Arial, sans-serif; font-size: 16px;
+        user-select: none; -webkit-user-select: none; text-align: right;
+      }
+      #m-controls input[type="checkbox"] {
+        width: 24px; height: 24px; vertical-align: middle; margin-right: 4px;
+      }
+      #m-controls label { margin-left: 8px; cursor: pointer; display: inline-block; }
+      div.softkbd {
+        position: fixed; inset: 0; pointer-events: none; z-index: 999;
+        user-select: none; -webkit-user-select: none;
+      }
+      .dpad-controls {
+        position: fixed; left: 16px; bottom: 16px; width: 330px; height: 290px; pointer-events: auto;
+      }
+      .action-controls {
+        position: fixed; right: 16px; bottom: 16px; width: 230px; height: 340px; pointer-events: auto;
+      }
+      .softkbd input[type="button"] {
+        position: absolute; width: 110px; height: 110px; font-size: 42px;
+        border: 3px solid #888; background: #222; color: #fff;
+        opacity: 0.45; padding: 0; border-radius: 12px; touch-action: none;
+      }
+      .softkbd input.btn-sm { font-size: 26px; }
+      .joystick-zone {
+        position: fixed; left: 36px; bottom: 36px; width: 250px; height: 250px;
+        border-radius: 50%; border: 3px solid #888; background: rgba(34, 34, 34, 0.45);
+        pointer-events: auto; display: none; touch-action: none;
+      }
+      .joystick-knob {
+        position: absolute; left: 75px; top: 75px; width: 100px; height: 100px;
+        border-radius: 50%; border: 3px solid #aaa; background: rgba(100, 100, 100, 0.7);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="m-controls">
+      <div>
+        <label><input type="checkbox" id="muteAudio" onchange="toggleAudio(this.checked)">Mute Audio</label>
+        <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale()">Low FPS</label>
+        <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale()">Low FPS 2</label>
+        <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale()">Low FPS 3</label>
+        <label><input type="checkbox" id="highFps" onchange="updateFpsScale()">High FPS</label>
+      </div>
+      <div style="margin-top:8px;">
+        <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
+        <label><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
+        <label id="wrapJoystick"><input type="checkbox" id="useJoystick" onchange="toggleCtrlMode(this.checked)">Joystick</label>
+      </div>
+    </div>
+
+    <div id="softkbd" class="softkbd">
+      <div id="dpadControls" class="dpad-controls">
+        <input type="button" value="^" style="left:110px; top:0px;" onpointerdown="kd(this, 38)" onpointerup="ku(this, 38)" onpointerleave="ku(this, 38)" onpointercancel="ku(this, 38)">
+        <input type="button" value="<" style="left:0px; top:90px;" onpointerdown="kd(this, 37)" onpointerup="ku(this, 37)" onpointerleave="ku(this, 37)" onpointercancel="ku(this, 37)">
+        <input type="button" value=">" style="left:220px; top:90px;" onpointerdown="kd(this, 39)" onpointerup="ku(this, 39)" onpointerleave="ku(this, 39)" onpointercancel="ku(this, 39)">
+        <input type="button" value="v" style="left:110px; top:180px;" onpointerdown="kd(this, 40)" onpointerup="ku(this, 40)" onpointerleave="ku(this, 40)" onpointercancel="ku(this, 40)">
+      </div>
+      <div id="joystickZone" class="joystick-zone">
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+      <div class="action-controls">
+        <input type="button" class="btn-sm" value="Esc" style="left:0px; top:0px;" onpointerdown="kd(this, 27)" onpointerup="ku(this, 27)" onpointerleave="ku(this, 27)" onpointercancel="ku(this, 27)">
+        <input type="button" id="btnShift" class="btn-sm" value="Shift" style="left:120px; top:0px;" onpointerdown="kd(this, 16)" onpointerup="ku(this, 16)" onpointerleave="ku(this, 16)" onpointercancel="ku(this, 16)">
+        <input type="button" class="btn-sm" value="Ctrl" style="left:0px; top:115px;" onpointerdown="kd(this, 17)" onpointerup="ku(this, 17)" onpointerleave="ku(this, 17)" onpointercancel="ku(this, 17)">
+        <input type="button" class="btn-sm" value="Enter" style="left:120px; top:115px;" onpointerdown="kd(this, 13)" onpointerup="ku(this, 13)" onpointerleave="ku(this, 13)" onpointercancel="ku(this, 13)">
+        <input type="button" value="X" style="left:0px; top:230px;" onpointerdown="kd(this, 88)" onpointerup="ku(this, 88)" onpointerleave="ku(this, 88)" onpointercancel="ku(this, 88)">
+        <input type="button" id="btnZ" value="Z" style="left:120px; top:230px;" onpointerdown="kd(this, 90)" onpointerup="ku(this, 90)" onpointerleave="ku(this, 90)" onpointercancel="ku(this, 90)">
+      </div>
+    </div>
+
+    <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
+
+    <script>
+      var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now;
+      var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
+      performance.now = function() {
+        var now = origPerfNow(); baseFakeTime += (now - baseRealTime) * fpsScale; baseRealTime = now; return baseFakeTime;
+      };
+      Date.now = function() {
+        var now = origDateNow(); baseFakeDate += (now - baseRealDate) * fpsScale; baseRealDate = now; return Math.floor(baseFakeDate);
+      };
+      function updateFpsScale() {
+        if (document.getElementById('lowFps3').checked) fpsScale = 0.25;
+        else if (document.getElementById('lowFps2').checked) fpsScale = 0.5;
+        else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
+        else if (document.getElementById('highFps').checked) fpsScale = 1.5;
+        else fpsScale = 1.0;
+      }
+
+      var isAudioMuted = false;
+      var origAudioPlay = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function() {
+        if (isAudioMuted) {
+          this.muted = true;
+          return Promise.resolve();
+        }
+        return origAudioPlay.apply(this, arguments);
+      };
+
+      var audioCtxList = [];
+      if (window.AudioContext || window.webkitAudioContext) {
+        var OrigAudioCtx = window.AudioContext || window.webkitAudioContext;
+        window.AudioContext = window.webkitAudioContext = function() {
+          var ctx = new OrigAudioCtx();
+          audioCtxList.push(ctx);
+          if (isAudioMuted && ctx.suspend) ctx.suspend();
+          return ctx;
+        };
+      }
+
+      function toggleAudio(muted) {
+        isAudioMuted = muted;
+        var audios = document.querySelectorAll('audio');
+        for (var i = 0; i < audios.length; i++) {
+          audios[i].muted = muted;
+          if (muted) audios[i].pause();
+        }
+        for (var j = 0; j < audioCtxList.length; j++) {
+          if (muted && audioCtxList[j].state === 'running') audioCtxList[j].suspend();
+          else if (!muted && audioCtxList[j].state === 'suspended') audioCtxList[j].resume();
+        }
+      }
+
+      var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
+      var autoZTimer = null, autoZToggle = false;
+
+      var KEY_MAP = {
+        37: { key: 'ArrowLeft', code: 'ArrowLeft' },
+        38: { key: 'ArrowUp', code: 'ArrowUp' },
+        39: { key: 'ArrowRight', code: 'ArrowRight' },
+        40: { key: 'ArrowDown', code: 'ArrowDown' },
+        90: { key: 'z', code: 'KeyZ' },
+        88: { key: 'x', code: 'KeyX' },
+        16: { key: 'Shift', code: 'ShiftLeft' },
+        17: { key: 'Control', code: 'ControlLeft' },
+        13: { key: 'Enter', code: 'Enter' },
+        27: { key: 'Escape', code: 'Escape' }
+      };
+
+      function fireGameKey(type, code) {
+        var info = KEY_MAP[code] || { key: '', code: '' };
+        var ev = new KeyboardEvent(type, {
+          key: info.key,
+          code: info.code,
+          keyCode: code,
+          which: code,
+          bubbles: true,
+          cancelable: true,
+          shiftKey: (code === 16 && type === 'keydown') || autoState[16] || manualPressed[16],
+          ctrlKey: (code === 17 && type === 'keydown')
+        });
+        Object.defineProperty(ev, 'keyCode', { get: function() { return code; } });
+        Object.defineProperty(ev, 'which', { get: function() { return code; } });
+        document.dispatchEvent(ev);
+        window.dispatchEvent(ev);
+      }
+
+      function startAutoZ() {
+        stopAutoZ();
+        autoZToggle = true;
+        var btnZ = document.getElementById('btnZ');
+        if (btnZ) btnZ.style.background = 'red';
+        fireGameKey('keydown', 90);
+        autoZTimer = setInterval(function() {
+          if (!autoState[90] || manualPressed[90]) return;
+          autoZToggle = !autoZToggle;
+          var btn = document.getElementById('btnZ');
+          if (autoZToggle) {
+            if (btn) btn.style.background = 'red';
+            fireGameKey('keydown', 90);
+          } else {
+            if (btn) btn.style.background = '#222';
+            fireGameKey('keyup', 90);
+          }
+        }, 30);
+      }
+
+      function stopAutoZ() {
+        if (autoZTimer) { clearInterval(autoZTimer); autoZTimer = null; }
+      }
+
+      function kd(e, keyCode) {
+        if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
+        if (keyCode === 90 && autoState[90]) stopAutoZ();
+        if (e) e.style.background = 'red';
+        fireGameKey('keydown', keyCode);
+      }
+
+      function ku(e, keyCode) {
+        if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = false;
+        if (keyCode === 16 && autoState[16]) return;
+        if (e) e.style.background = '#222';
+        fireGameKey('keyup', keyCode);
+        if (keyCode === 90 && autoState[90]) startAutoZ();
+      }
+
+      function toggleAutoKey(keyCode, isAuto) {
+        autoState[keyCode] = isAuto;
+        var btnEl = keyCode === 90 ? document.getElementById('btnZ') : document.getElementById('btnShift');
+        if (keyCode === 90) {
+          if (isAuto) {
+            if (!manualPressed[90]) startAutoZ();
+          } else {
+            stopAutoZ();
+            if (!manualPressed[90]) {
+              if (btnEl) btnEl.style.background = '#222';
+              fireGameKey('keyup', 90);
+            }
+          }
+        } else if (keyCode === 16) {
+          if (isAuto) {
+            if (btnEl) btnEl.style.background = 'red';
+            fireGameKey('keydown', 16);
+          } else if (!manualPressed[16]) {
+            if (btnEl) btnEl.style.background = '#222';
+            fireGameKey('keyup', 16);
+          }
+        }
+      }
+
+      var dpadEl = document.getElementById('dpadControls'), joyZone = document.getElementById('joystickZone'), joyKnob = document.getElementById('joystickKnob');
+      var joyActiveId = null, joyKeys = { 37: false, 38: false, 39: false, 40: false };
+
+      function toggleCtrlMode(isJoy) {
+        if (isJoy) {
+          dpadEl.style.display = 'none';
+          joyZone.style.display = 'block';
+        } else {
+          resetJoystick();
+          joyZone.style.display = 'none';
+          dpadEl.style.display = 'block';
+        }
+      }
+
+      function setJoyKey(code, pressed) {
+        if (joyKeys[code] !== pressed) {
+          joyKeys[code] = pressed;
+          fireGameKey(pressed ? 'keydown' : 'keyup', code);
+        }
+      }
+
+      function resetJoystick() {
+        joyActiveId = null;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+        setJoyKey(37, false); setJoyKey(38, false); setJoyKey(39, false); setJoyKey(40, false);
+      }
+
+      function handleJoystickMove(clientX, clientY) {
+        var rect = joyZone.getBoundingClientRect();
+        var dx = clientX - (rect.left + rect.width / 2), dy = clientY - (rect.top + rect.height / 2);
+        var dist = Math.hypot(dx, dy);
+        if (dist < 22) {
+          joyKnob.style.transform = 'translate(0px, 0px)';
+          setJoyKey(37, false); setJoyKey(38, false); setJoyKey(39, false); setJoyKey(40, false);
+          return;
+        }
+        var snapAngle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        var clampedDist = Math.min(dist, 75);
+        joyKnob.style.transform = 'translate(' + (Math.cos(snapAngle) * clampedDist) + 'px, ' + (Math.sin(snapAngle) * clampedDist) + 'px)';
+        var dir = Math.round(snapAngle / (Math.PI / 4));
+        if (dir < 0) dir += 8;
+        setJoyKey(39, dir === 0 || dir === 1 || dir === 7);
+        setJoyKey(40, dir === 1 || dir === 2 || dir === 3);
+        setJoyKey(37, dir === 3 || dir === 4 || dir === 5);
+        setJoyKey(38, dir === 5 || dir === 6 || dir === 7);
+      }
+
+      joyZone.addEventListener('pointerdown', function(e) {
+        e.stopPropagation();
+        joyActiveId = e.pointerId;
+        joyZone.setPointerCapture(e.pointerId);
+        handleJoystickMove(e.clientX, e.clientY);
+      });
+      joyZone.addEventListener('pointermove', function(e) {
+        if (e.pointerId === joyActiveId) handleJoystickMove(e.clientX, e.clientY);
+      });
+      function endJoystick(e) {
+        if (e.pointerId === joyActiveId) resetJoystick();
+      }
+      joyZone.addEventListener('pointerup', endJoystick);
+      joyZone.addEventListener('pointercancel', endJoystick);
+      joyZone.addEventListener('lostpointercapture', resetJoystick);
+
+      document.getElementById('softkbd').addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+      document.getElementById('softkbd').addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
+
+      (function() {
+        var STORAGE_KEY = 'th07_save_progress';
+        var lastSnapshot = '';
+
+        function loadProgress() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            var saved = JSON.parse(raw);
+            if (!saved || typeof saved !== 'object') return;
+            var keys = Object.keys(window);
+            for (var i = 0; i < keys.length; i++) {
+              var k = keys[i];
+              var obj = window[k];
+              if (!obj || typeof obj !== 'object') continue;
+              if (saved[k] && typeof saved[k] === 'object') {
+                mergeProgress(obj, saved[k]);
+              }
+            }
+          } catch (e) {}
+        }
+
+        function mergeProgress(target, source) {
+          var sKeys = Object.keys(source);
+          for (var i = 0; i < sKeys.length; i++) {
+            var key = sKeys[i];
+            if (!(key in target)) continue;
+            var sv = source[key];
+            var tv = target[key];
+            if (typeof sv === 'number' && typeof tv === 'number') {
+              if (sv > tv) target[key] = sv;
+            } else if (typeof sv === 'boolean' && typeof tv === 'boolean') {
+              if (sv) target[key] = true;
+            } else if (Array.isArray(sv) && Array.isArray(tv)) {
+              for (var j = 0; j < sv.length; j++) {
+                if (typeof sv[j] === 'number' && typeof tv[j] === 'number' && sv[j] > tv[j]) {
+                  tv[j] = sv[j];
+                } else if (typeof sv[j] === 'boolean' && sv[j]) {
+                  tv[j] = true;
+                } else if (sv[j] && typeof sv[j] === 'object' && tv[j] && typeof tv[j] === 'object') {
+                  mergeProgress(tv[j], sv[j]);
+                }
+              }
+            } else if (sv && typeof sv === 'object' && tv && typeof tv === 'object') {
+              mergeProgress(tv, sv);
+            }
+          }
+        }
+
+        function extractProgress() {
+          var result = {};
+          var matchRe = /(high|score|extra|phantasm|spell|card|unlock|clear|practice|record|rank|trophy|bonus|capture|attempt)/i;
+          var keys = Object.keys(window);
+          for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (k === 'window' || k === 'self' || k === 'globalThis' || k === 'frames' || k === 'parent' || k === 'top' || k === 'localStorage' || k === 'sessionStorage') continue;
+            var val;
+            try { val = window[k]; } catch (e) { continue; }
+            if (!val || typeof val !== 'object' || val instanceof Node || val instanceof Window) continue;
+            var sub = pickFields(val, matchRe, 0);
+            if (sub) result[k] = sub;
+          }
+          return result;
+        }
+
+        function pickFields(obj, re, depth) {
+          if (depth > 3 || !obj || typeof obj !== 'object') return null;
+          var out = Array.isArray(obj) ? [] : {};
+          var hasData = false;
+          var keys = Object.keys(obj);
+          for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            var v = obj[k];
+            if (typeof v === 'function' || v instanceof Node || v instanceof Window) continue;
+            if (re.test(k) || depth > 0) {
+              if (typeof v === 'number' || typeof v === 'boolean') {
+                out[k] = v;
+                hasData = true;
+              } else if (v && typeof v === 'object') {
+                var child = pickFields(v, re, depth + 1);
+                if (child) {
+                  out[k] = child;
+                  hasData = true;
+                }
+              }
+            }
+          }
+          return hasData ? out : null;
+        }
+
+        function syncProgress() {
+          try {
+            var current = extractProgress();
+            var raw = localStorage.getItem(STORAGE_KEY);
+            var existing = raw ? JSON.parse(raw) : {};
+            mergeProgress(current, existing);
+            var json = JSON.stringify(current);
+            if (json !== lastSnapshot && json !== '{}') {
+              localStorage.setItem(STORAGE_KEY, json);
+              lastSnapshot = json;
+            }
+          } catch (e) {}
+        }
+
+        window.addEventListener('load', function() {
+          loadProgress();
+          setTimeout(loadProgress, 500);
+          setInterval(syncProgress, 1500);
+        });
+        window.addEventListener('beforeunload', syncProgress);
+      })();
+    </script>
+    <script defer src="dist/th07.js"></script>
+  </body>
+</html>
