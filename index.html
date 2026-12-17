@@ -12,7 +12,7 @@
       #app {
         margin-top: 60px !important;
       }
-      body.off-bg, body.off-bg #app {
+      body.low-quality, body.low-quality #app {
         background: #000 !important;
         background-image: none !important;
       }
@@ -45,7 +45,7 @@
       .softkbd input.btn-sm { font-size: 26px; }
       .joystick-zone {
         position: fixed; left: 36px; bottom: 36px; width: 250px; height: 250px;
-        border-radius: 50%; border: 3px solid #888; background: rgba(34, 34, 34, 0.45);
+        border-radius: 50%; border:3px solid #888; background: rgba(34, 34, 34, 0.45);
         pointer-events: auto; display: none; touch-action: none;
       }
       .joystick-knob {
@@ -58,8 +58,7 @@
   <body>
     <div id="m-controls">
       <div>
-        <label><input type="checkbox" id="muteAudio" onchange="toggleAudio(this.checked)">Mute Audio</label>
-        <label><input type="checkbox" id="offBg" onchange="toggleBg(this.checked)">Off BG</label>
+        <label><input type="checkbox" id="lowQuality" onchange="toggleLowQuality(this.checked)">Low Quality</label>
         <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale(this)">Low FPS</label>
         <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale(this)">Low FPS 2</label>
         <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale(this)">Low FPS 3</label>
@@ -114,7 +113,7 @@
         return false;
       }
 
-      var isBgOff = false;
+      var isLowQuality = false;
       var trackedBgImages = [];
 
       var imgSrcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
@@ -124,11 +123,14 @@
             return this._realBgSrc || imgSrcDesc.get.call(this);
           },
           set: function(val) {
+            var lower = String(val || '').toLowerCase();
+            if (lower.indexOf('etama') !== -1) this._spriteKind = 'bullet';
+            else if (lower.indexOf('enm') !== -1) this._spriteKind = 'fairy';
             if (isBlockedBgUrl(val)) {
               this._realBgSrc = val;
               this._isBgImg = true;
               trackedBgImages.push(this);
-              imgSrcDesc.set.call(this, isBgOff ? BLACK_PIXEL_PNG : val);
+              imgSrcDesc.set.call(this, isLowQuality ? BLACK_PIXEL_PNG : val);
               return;
             }
             imgSrcDesc.set.call(this, val);
@@ -137,20 +139,46 @@
         });
       }
 
-      function toggleBg(off) {
-        isBgOff = off;
-        document.body.classList.toggle('off-bg', off);
+      function toggleLowQuality(on) {
+        isLowQuality = on;
+        document.body.classList.toggle('low-quality', on);
         for (var i = 0; i < trackedBgImages.length; i++) {
           var img = trackedBgImages[i];
           if (img._realBgSrc) {
-            imgSrcDesc.set.call(img, off ? BLACK_PIXEL_PNG : img._realBgSrc);
+            imgSrcDesc.set.call(img, on ? BLACK_PIXEL_PNG : img._realBgSrc);
           }
         }
       }
 
+      var fairyTintToggle = false;
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage = function(img) {
-        if (isBgOff && img && (img._isBgImg || isBlockedBgUrl(img.src))) return;
+        if (isLowQuality && img) {
+          if (img._isBgImg || isBlockedBgUrl(img.src)) return;
+          var kind = img._spriteKind;
+          if (!kind) {
+            var s = (img.src || '').toLowerCase();
+            if (s.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
+            else if (s.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
+          }
+          if (kind === 'bullet') {
+            var prevF = this.filter;
+            this.filter = 'grayscale(100%) sepia(100%) hue-rotate(155deg) saturate(260%) brightness(1.35)';
+            origDrawImage.apply(this, arguments);
+            this.filter = prevF;
+            return;
+          }
+          if (kind === 'fairy') {
+            var prevF2 = this.filter;
+            fairyTintToggle = !fairyTintToggle;
+            this.filter = fairyTintToggle
+              ? 'sepia(100%) hue-rotate(285deg) saturate(380%) brightness(1.15)'
+              : 'sepia(100%) hue-rotate(155deg) saturate(380%) brightness(1.15)';
+            origDrawImage.apply(this, arguments);
+            this.filter = prevF2;
+            return;
+          }
+        }
         return origDrawImage.apply(this, arguments);
       };
 
@@ -163,7 +191,7 @@
 
       var origCreatePattern = CanvasRenderingContext2D.prototype.createPattern;
       CanvasRenderingContext2D.prototype.createPattern = function(img, rep) {
-        if (isBgOff && img && (img._isBgImg || isBlockedBgUrl(img.src))) {
+        if (isLowQuality && img && (img._isBgImg || isBlockedBgUrl(img.src))) {
           return origCreatePattern.call(this, emptyBgPatternCanvas, rep);
         }
         return origCreatePattern.apply(this, arguments);
@@ -171,7 +199,7 @@
 
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect = function(x, y, w, h) {
-        if (isBgOff && w === 384 && h === 448 && x === 32 && y === 16) {
+        if (isLowQuality && w === 384 && h === 448 && x === 32 && y === 16) {
           var prevStyle = this.fillStyle;
           var prevAlpha = this.globalAlpha;
           this.fillStyle = '#000000';
@@ -217,56 +245,6 @@
         else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
         else if (document.getElementById('highFps').checked) fpsScale = 1.5;
         else fpsScale = 1.0;
-      }
-
-      var isAudioMuted = false;
-      var origAudioPlay = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function() {
-        if (isAudioMuted) {
-          this.muted = true;
-          return Promise.resolve();
-        }
-        return origAudioPlay.apply(this, arguments);
-      };
-
-      var audioCtxList = [];
-      if (window.AudioContext || window.webkitAudioContext) {
-        var OrigAudioCtx = window.AudioContext || window.webkitAudioContext;
-        var WrappedAudioCtx = function(options) {
-          var ctx = new OrigAudioCtx(options);
-          var masterGain = ctx.createGain();
-          masterGain.gain.value = isAudioMuted ? 0 : 1;
-          masterGain.connect(ctx.destination);
-          ctx._masterGain = masterGain;
-          audioCtxList.push(ctx);
-          if (isAudioMuted && ctx.suspend) ctx.suspend();
-          return ctx;
-        };
-        WrappedAudioCtx.prototype = OrigAudioCtx.prototype;
-        window.AudioContext = window.webkitAudioContext = WrappedAudioCtx;
-
-        var origConnect = AudioNode.prototype.connect;
-        AudioNode.prototype.connect = function(dest) {
-          if (dest && dest.context && dest === dest.context.destination && dest.context._masterGain && this !== dest.context._masterGain) {
-            return origConnect.call(this, dest.context._masterGain);
-          }
-          return origConnect.apply(this, arguments);
-        };
-      }
-
-      function toggleAudio(muted) {
-        isAudioMuted = muted;
-        var audios = document.querySelectorAll('audio, video');
-        for (var i = 0; i < audios.length; i++) {
-          audios[i].muted = muted;
-          if (muted) audios[i].pause();
-        }
-        for (var j = 0; j < audioCtxList.length; j++) {
-          var ctx = audioCtxList[j];
-          if (ctx._masterGain) ctx._masterGain.gain.value = muted ? 0 : 1;
-          if (muted && ctx.state === 'running') ctx.suspend();
-          else if (!muted && ctx.state === 'suspended') ctx.resume();
-        }
       }
 
       var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
