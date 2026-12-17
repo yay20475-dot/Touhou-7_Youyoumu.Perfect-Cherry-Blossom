@@ -285,7 +285,6 @@
       }
 
       var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
-      var autoZTimer = null, autoZToggle = false;
 
       var KEY_MAP = {
         37: { key: 'ArrowLeft', code: 'ArrowLeft' },
@@ -328,35 +327,9 @@
         }
       }
 
-      function startAutoZ() {
-        stopAutoZ();
-        autoZToggle = true;
-        var btnZ = document.getElementById('btnZ');
-        if (btnZ) btnZ.style.background = 'red';
-        registerZOrSpaceTap();
-        fireGameKey('keydown', 90);
-        autoZTimer = setInterval(function() {
-          if (!autoState[90] || manualPressed[90]) return;
-          autoZToggle = !autoZToggle;
-          var btn = document.getElementById('btnZ');
-          if (autoZToggle) {
-            if (btn) btn.style.background = 'red';
-            fireGameKey('keydown', 90);
-          } else {
-            if (btn) btn.style.background = '#222';
-            fireGameKey('keyup', 90);
-          }
-        }, 20);
-      }
-
-      function stopAutoZ() {
-        if (autoZTimer) { clearInterval(autoZTimer); autoZTimer = null; }
-      }
-
       function kd(e, keyCode) {
         if ((keyCode === 16 || keyCode === 90) && manualPressed[keyCode]) return;
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
-        if (keyCode === 90 && autoState[90]) stopAutoZ();
         if (e) e.style.background = 'red';
         if (keyCode === 90 || keyCode === 32) registerZOrSpaceTap();
         fireGameKey('keydown', keyCode);
@@ -364,33 +337,21 @@
 
       function ku(e, keyCode) {
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = false;
-        if (keyCode === 16 && autoState[16]) return;
+        if ((keyCode === 16 || keyCode === 90) && autoState[keyCode]) return;
         if (e) e.style.background = '#222';
         fireGameKey('keyup', keyCode);
-        if (keyCode === 90 && autoState[90]) startAutoZ();
       }
 
       function toggleAutoKey(keyCode, isAuto) {
         autoState[keyCode] = isAuto;
         var btnEl = keyCode === 90 ? document.getElementById('btnZ') : document.getElementById('btnShift');
-        if (keyCode === 90) {
-          if (isAuto) {
-            if (!manualPressed[90]) startAutoZ();
-          } else {
-            stopAutoZ();
-            if (!manualPressed[90]) {
-              if (btnEl) btnEl.style.background = '#222';
-              fireGameKey('keyup', 90);
-            }
-          }
-        } else if (keyCode === 16) {
-          if (isAuto) {
-            if (btnEl) btnEl.style.background = 'red';
-            fireGameKey('keydown', 16);
-          } else if (!manualPressed[16]) {
-            if (btnEl) btnEl.style.background = '#222';
-            fireGameKey('keyup', 16);
-          }
+        if (isAuto) {
+          if (btnEl) btnEl.style.background = 'red';
+          if (keyCode === 90) registerZOrSpaceTap();
+          fireGameKey('keydown', keyCode);
+        } else if (!manualPressed[keyCode]) {
+          if (btnEl) btnEl.style.background = '#222';
+          fireGameKey('keyup', keyCode);
         }
       }
 
