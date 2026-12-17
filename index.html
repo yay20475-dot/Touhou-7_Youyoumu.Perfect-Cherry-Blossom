@@ -55,10 +55,10 @@
     <div id="m-controls">
       <div>
         <label><input type="checkbox" id="muteAudio" onchange="toggleAudio(this.checked)">Mute Audio</label>
-        <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale()">Low FPS</label>
-        <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale()">Low FPS 2</label>
-        <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale()">Low FPS 3</label>
-        <label><input type="checkbox" id="highFps" onchange="updateFpsScale()">High FPS</label>
+        <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale(this)">Low FPS</label>
+        <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale(this)">Low FPS 2</label>
+        <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale(this)">Low FPS 3</label>
+        <label><input type="checkbox" id="highFps" onchange="updateFpsScale(this)">High FPS</label>
       </div>
       <div style="margin-top:8px;">
         <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
@@ -90,7 +90,7 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
-      var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now;
+      var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
         var now = origPerfNow(); baseFakeTime += (now - baseRealTime) * fpsScale; baseRealTime = now; return baseFakeTime;
@@ -98,7 +98,36 @@
       Date.now = function() {
         var now = origDateNow(); baseFakeDate += (now - baseRealDate) * fpsScale; baseRealDate = now; return Math.floor(baseFakeDate);
       };
-      function updateFpsScale() {
+
+      var lastFrameTime = 0;
+      window.requestAnimationFrame = function(callback) {
+        if (fpsScale === 1.0) return origRAF(callback);
+        var targetInterval = (1000 / 60) / fpsScale;
+        return origRAF(function(timestamp) {
+          if (fpsScale < 1.0) {
+            if (timestamp - lastFrameTime < targetInterval - 1) {
+              window.requestAnimationFrame(callback);
+              return;
+            }
+            lastFrameTime = timestamp;
+            callback(performance.now());
+          } else {
+            lastFrameTime = timestamp;
+            callback(performance.now());
+            if (Math.random() < (fpsScale - 1.0)) {
+              origRAF(function() { callback(performance.now()); });
+            }
+          }
+        });
+      };
+
+      function updateFpsScale(el) {
+        var ids = ['lowFps1', 'lowFps2', 'lowFps3', 'highFps'];
+        if (el && el.checked) {
+          for (var i = 0; i < ids.length; i++) {
+            if (ids[i] !== el.id) document.getElementById(ids[i]).checked = false;
+          }
+        }
         if (document.getElementById('lowFps3').checked) fpsScale = 0.25;
         else if (document.getElementById('lowFps2').checked) fpsScale = 0.5;
         else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
@@ -153,7 +182,8 @@
         16: { key: 'Shift', code: 'ShiftLeft' },
         17: { key: 'Control', code: 'ControlLeft' },
         13: { key: 'Enter', code: 'Enter' },
-        27: { key: 'Escape', code: 'Escape' }
+        27: { key: 'Escape', code: 'Escape' },
+        32: { key: ' ', code: 'Space' }
       };
 
       function fireGameKey(type, code) {
@@ -299,6 +329,25 @@
       joyZone.addEventListener('pointerup', endJoystick);
       joyZone.addEventListener('pointercancel', endJoystick);
       joyZone.addEventListener('lostpointercapture', resetJoystick);
+
+      var lastToggleKeyTime = 0, lastToggleKeyCode = null;
+      window.addEventListener('keydown', function(e) {
+        if (!e.isTrusted || e.repeat) return;
+        var code = e.keyCode || e.which;
+        if (code === 90 || code === 32) {
+          var now = origPerfNow();
+          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 400) {
+            var wrapJoy = document.getElementById('wrapJoystick');
+            if (wrapJoy) {
+              wrapJoy.style.display = (wrapJoy.style.display === 'none') ? 'inline-block' : 'none';
+            }
+            lastToggleKeyTime = 0;
+          } else {
+            lastToggleKeyTime = now;
+            lastToggleKeyCode = code;
+          }
+        }
+      });
 
       document.getElementById('softkbd').addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
       document.getElementById('softkbd').addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
