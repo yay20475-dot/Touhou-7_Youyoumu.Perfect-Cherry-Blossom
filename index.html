@@ -12,6 +12,10 @@
       #app {
         margin-top: 60px !important;
       }
+      body.off-bg, body.off-bg #app {
+        background: #000 !important;
+        background-image: none !important;
+      }
       #m-controls {
         position: fixed; top: 10px; right: 16px; z-index: 1001;
         background: transparent; color: #fff; padding: 10px 14px;
@@ -55,6 +59,7 @@
     <div id="m-controls">
       <div>
         <label><input type="checkbox" id="muteAudio" onchange="toggleAudio(this.checked)">Mute Audio</label>
+        <label><input type="checkbox" id="offBg" onchange="toggleBg(this.checked)">Off BG</label>
         <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale(this)">Low FPS</label>
         <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale(this)">Low FPS 2</label>
         <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale(this)">Low FPS 3</label>
@@ -90,32 +95,69 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      var isBgOff = false;
+      function toggleBg(off) {
+        isBgOff = off;
+        document.body.classList.toggle('off-bg', off);
+      }
+
+      function isBgAsset(img) {
+        if (!img) return false;
+        var src = (img.src || img.currentSrc || '').toLowerCase();
+        return src.indexOf('bg') !== -1 || src.indexOf('title00') !== -1 || src.indexOf('select00') !== -1;
+      }
+
+      var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function(img) {
+        if (isBgOff && isBgAsset(img)) return;
+        return origDrawImage.apply(this, arguments);
+      };
+
+      var emptyBgPatternCanvas = document.createElement('canvas');
+      emptyBgPatternCanvas.width = 1;
+      emptyBgPatternCanvas.height = 1;
+      var origCreatePattern = CanvasRenderingContext2D.prototype.createPattern;
+      CanvasRenderingContext2D.prototype.createPattern = function(img, rep) {
+        if (isBgOff && isBgAsset(img)) {
+          return origCreatePattern.call(this, emptyBgPatternCanvas, rep);
+        }
+        return origCreatePattern.apply(this, arguments);
+      };
+
+      var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect = function(x, y, w, h) {
+        if (isBgOff && w === 384 && h === 448 && x === 32 && y === 16) {
+          var prevStyle = this.fillStyle;
+          var prevAlpha = this.globalAlpha;
+          this.fillStyle = '#000000';
+          this.globalAlpha = 1;
+          origFillRect.call(this, x, y, w, h);
+          this.fillStyle = prevStyle;
+          this.globalAlpha = prevAlpha;
+          return;
+        }
+        return origFillRect.apply(this, arguments);
+      };
+
       var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
-        var now = origPerfNow(); baseFakeTime += (now - baseRealTime) * fpsScale; baseRealTime = now; return baseFakeTime;
+        var now = origPerfNow();
+        baseFakeTime += (now - baseRealTime) * fpsScale;
+        baseRealTime = now;
+        return baseFakeTime;
       };
       Date.now = function() {
-        var now = origDateNow(); baseFakeDate += (now - baseRealDate) * fpsScale; baseRealDate = now; return Math.floor(baseFakeDate);
+        var now = origDateNow();
+        baseFakeDate += (now - baseRealDate) * fpsScale;
+        baseRealDate = now;
+        return Math.floor(baseFakeDate);
       };
 
       window.requestAnimationFrame = function(callback) {
-        if (fpsScale === 1.0) {
-          return origRAF(function() { callback(performance.now()); });
-        }
-        if (fpsScale < 1.0) {
-          var delay = Math.max(0, (1000 / 60) * (1 / fpsScale - 1));
-          return setTimeout(function() {
-            origRAF(function() { callback(performance.now()); });
-          }, delay);
-        } else {
-          return origRAF(function() {
-            callback(performance.now());
-            if (Math.random() < (fpsScale - 1.0)) {
-              callback(performance.now());
-            }
-          });
-        }
+        return origRAF(function() {
+          callback(performance.now());
+        });
       };
 
       function updateFpsScale(el) {
