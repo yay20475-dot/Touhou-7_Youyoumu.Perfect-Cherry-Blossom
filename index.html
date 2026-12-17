@@ -99,26 +99,23 @@
         var now = origDateNow(); baseFakeDate += (now - baseRealDate) * fpsScale; baseRealDate = now; return Math.floor(baseFakeDate);
       };
 
-      var lastFrameTime = 0;
       window.requestAnimationFrame = function(callback) {
-        if (fpsScale === 1.0) return origRAF(callback);
-        var targetInterval = (1000 / 60) / fpsScale;
-        return origRAF(function(timestamp) {
-          if (fpsScale < 1.0) {
-            if (timestamp - lastFrameTime < targetInterval - 1) {
-              window.requestAnimationFrame(callback);
-              return;
-            }
-            lastFrameTime = timestamp;
-            callback(performance.now());
-          } else {
-            lastFrameTime = timestamp;
+        if (fpsScale === 1.0) {
+          return origRAF(function() { callback(performance.now()); });
+        }
+        if (fpsScale < 1.0) {
+          var delay = Math.max(0, (1000 / 60) * (1 / fpsScale - 1));
+          return setTimeout(function() {
+            origRAF(function() { callback(performance.now()); });
+          }, delay);
+        } else {
+          return origRAF(function() {
             callback(performance.now());
             if (Math.random() < (fpsScale - 1.0)) {
-              origRAF(function() { callback(performance.now()); });
+              callback(performance.now());
             }
-          }
-        });
+          });
+        }
       };
 
       function updateFpsScale(el) {
@@ -220,6 +217,23 @@
         window.dispatchEvent(ev);
       }
 
+      var lastToggleKeyTime = 0, lastToggleKeyCode = null;
+      function checkDoubleTapToggle(code) {
+        if (code === 90 || code === 32) {
+          var now = origPerfNow();
+          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 400) {
+            var wrapJoy = document.getElementById('wrapJoystick');
+            if (wrapJoy) {
+              wrapJoy.style.display = (wrapJoy.style.display === 'none') ? 'inline-block' : 'none';
+            }
+            lastToggleKeyTime = 0;
+          } else {
+            lastToggleKeyTime = now;
+            lastToggleKeyCode = code;
+          }
+        }
+      }
+
       function startAutoZ() {
         stopAutoZ();
         autoZToggle = true;
@@ -248,6 +262,7 @@
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
         if (keyCode === 90 && autoState[90]) stopAutoZ();
         if (e) e.style.background = 'red';
+        checkDoubleTapToggle(keyCode);
         fireGameKey('keydown', keyCode);
       }
 
@@ -346,23 +361,9 @@
       joyZone.addEventListener('pointercancel', endJoystick);
       joyZone.addEventListener('lostpointercapture', resetJoystick);
 
-      var lastToggleKeyTime = 0, lastToggleKeyCode = null;
       window.addEventListener('keydown', function(e) {
         if (!e.isTrusted || e.repeat) return;
-        var code = e.keyCode || e.which;
-        if (code === 90 || code === 32) {
-          var now = origPerfNow();
-          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 400) {
-            var wrapJoy = document.getElementById('wrapJoystick');
-            if (wrapJoy) {
-              wrapJoy.style.display = (wrapJoy.style.display === 'none') ? 'inline-block' : 'none';
-            }
-            lastToggleKeyTime = 0;
-          } else {
-            lastToggleKeyTime = now;
-            lastToggleKeyCode = code;
-          }
-        }
+        checkDoubleTapToggle(e.keyCode || e.which);
       });
 
       document.getElementById('softkbd').addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
