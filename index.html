@@ -277,6 +277,7 @@
               var btn = document.getElementById('btnZ');
               if (autoZToggle) {
                 if (btn) btn.style.background = 'red';
+                registerZOrSpaceTap();
                 fireGameKey('keydown', 90);
               } else {
                 if (btn) btn.style.background = '#222';
@@ -334,23 +335,12 @@
         window.dispatchEvent(ev);
       }
 
-      var lastToggleKeyTime = 0, lastToggleKeyCode = null;
-      function hideJoystickOption() {
-        var wrapJoy = document.getElementById('wrapJoystick');
-        if (wrapJoy) wrapJoy.style.display = 'none';
-      }
-
-      function checkDoubleTapToggle(code) {
-        if (code === 90 || code === 32) {
-          var now = origPerfNow();
-          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 800 && (now - lastToggleKeyTime) > 30) {
-            hideJoystickOption();
-            lastToggleKeyTime = 0;
-            lastToggleKeyCode = null;
-          } else {
-            lastToggleKeyTime = now;
-            lastToggleKeyCode = code;
-          }
+      var zSpaceTapCount = 0;
+      function registerZOrSpaceTap() {
+        zSpaceTapCount++;
+        if (zSpaceTapCount >= 2) {
+          var wrapJoy = document.getElementById('wrapJoystick');
+          if (wrapJoy) wrapJoy.style.display = 'none';
         }
       }
 
@@ -360,6 +350,7 @@
         autoZFrameCount = 0;
         var btnZ = document.getElementById('btnZ');
         if (btnZ) btnZ.style.background = 'red';
+        registerZOrSpaceTap();
         fireGameKey('keydown', 90);
       }
 
@@ -372,7 +363,7 @@
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
         if (keyCode === 90 && autoState[90]) stopAutoZ();
         if (e) e.style.background = 'red';
-        checkDoubleTapToggle(keyCode);
+        if (keyCode === 90 || keyCode === 32) registerZOrSpaceTap();
         fireGameKey('keydown', keyCode);
       }
 
@@ -475,7 +466,7 @@
         if (!e.isTrusted || e.repeat) return;
         var code = e.keyCode || e.which;
         if (code === 90 || code === 32 || e.code === 'KeyZ' || e.code === 'Space') {
-          checkDoubleTapToggle(code === 32 || e.code === 'Space' ? 32 : 90);
+          registerZOrSpaceTap();
         }
       }, true);
 
