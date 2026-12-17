@@ -148,24 +148,40 @@
       var audioCtxList = [];
       if (window.AudioContext || window.webkitAudioContext) {
         var OrigAudioCtx = window.AudioContext || window.webkitAudioContext;
-        window.AudioContext = window.webkitAudioContext = function() {
-          var ctx = new OrigAudioCtx();
+        var WrappedAudioCtx = function(options) {
+          var ctx = new OrigAudioCtx(options);
+          var masterGain = ctx.createGain();
+          masterGain.gain.value = isAudioMuted ? 0 : 1;
+          masterGain.connect(ctx.destination);
+          ctx._masterGain = masterGain;
           audioCtxList.push(ctx);
           if (isAudioMuted && ctx.suspend) ctx.suspend();
           return ctx;
+        };
+        WrappedAudioCtx.prototype = OrigAudioCtx.prototype;
+        window.AudioContext = window.webkitAudioContext = WrappedAudioCtx;
+
+        var origConnect = AudioNode.prototype.connect;
+        AudioNode.prototype.connect = function(dest) {
+          if (dest && dest.context && dest === dest.context.destination && dest.context._masterGain && this !== dest.context._masterGain) {
+            return origConnect.call(this, dest.context._masterGain);
+          }
+          return origConnect.apply(this, arguments);
         };
       }
 
       function toggleAudio(muted) {
         isAudioMuted = muted;
-        var audios = document.querySelectorAll('audio');
+        var audios = document.querySelectorAll('audio, video');
         for (var i = 0; i < audios.length; i++) {
           audios[i].muted = muted;
           if (muted) audios[i].pause();
         }
         for (var j = 0; j < audioCtxList.length; j++) {
-          if (muted && audioCtxList[j].state === 'running') audioCtxList[j].suspend();
-          else if (!muted && audioCtxList[j].state === 'suspended') audioCtxList[j].resume();
+          var ctx = audioCtxList[j];
+          if (ctx._masterGain) ctx._masterGain.gain.value = muted ? 0 : 1;
+          if (muted && ctx.state === 'running') ctx.suspend();
+          else if (!muted && ctx.state === 'suspended') ctx.resume();
         }
       }
 
