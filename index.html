@@ -345,7 +345,7 @@
       function checkDoubleTapToggle(code) {
         if (code === 90 || code === 32) {
           var now = origPerfNow();
-          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 500) {
+          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 800) {
             toggleJoystickOption();
             lastToggleKeyTime = 0;
             lastToggleKeyCode = null;
@@ -473,7 +473,7 @@
       joyZone.addEventListener('pointercancel', endJoystick);
       joyZone.addEventListener('lostpointercapture', resetJoystick);
 
-      document.addEventListener('keydown', function(e) {
+      window.addEventListener('keydown', function(e) {
         if (!e.isTrusted || e.repeat) return;
         var code = e.keyCode || e.which;
         if (code === 90 || code === 32 || e.code === 'KeyZ' || e.code === 'Space') {
