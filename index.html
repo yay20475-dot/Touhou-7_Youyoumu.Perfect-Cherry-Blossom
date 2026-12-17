@@ -12,6 +12,10 @@
       #app {
         margin-top: 60px !important;
       }
+      body.off-bg, body.off-bg #app {
+        background: #000 !important;
+        background-image: none !important;
+      }
       #m-controls {
         position: fixed; top: 10px; right: 16px; z-index: 1001;
         background: transparent; color: #fff; padding: 10px 14px;
@@ -55,6 +59,7 @@
     <div id="m-controls">
       <div>
         <label><input type="checkbox" id="muteAudio" onchange="toggleAudio(this.checked)">Mute Audio</label>
+        <label><input type="checkbox" id="offBg" onchange="toggleBg(this.checked)">Off BG</label>
         <label><input type="checkbox" id="lowFps1" onchange="updateFpsScale(this)">Low FPS</label>
         <label><input type="checkbox" id="lowFps2" onchange="updateFpsScale(this)">Low FPS 2</label>
         <label><input type="checkbox" id="lowFps3" onchange="updateFpsScale(this)">Low FPS 3</label>
@@ -90,6 +95,95 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      var BLACK_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
+      var BG_FILES = [
+        'stg1bg.png', 'stg2bg.png', 'stg3bg.png',
+        'stg4bg.png', 'stg4bg2.png', 'stg4bg3.png', 'stg4bg4.png', 'stg4bg5.png',
+        'stg5bg.png', 'stg6bg.png', 'stg6bg2.png', 'stg7bg.png', 'stg8bg.png',
+        'title00.jpg', 'select00.jpg',
+        'eff05.png', 'eff05b.png', 'eff06.png', 'eff06b.png',
+        'eff07b.png', 'eff07c.png', 'eff08.png', 'eff08b.png'
+      ];
+
+      function isBlockedBgUrl(url) {
+        if (!url) return false;
+        var lower = String(url).toLowerCase();
+        for (var i = 0; i < BG_FILES.length; i++) {
+          if (lower.indexOf(BG_FILES[i]) !== -1) return true;
+        }
+        return false;
+      }
+
+      var isBgOff = false;
+      var trackedBgImages = [];
+
+      var imgSrcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      if (imgSrcDesc && imgSrcDesc.set) {
+        Object.defineProperty(HTMLImageElement.prototype, 'src', {
+          get: function() {
+            return this._realBgSrc || imgSrcDesc.get.call(this);
+          },
+          set: function(val) {
+            if (isBlockedBgUrl(val)) {
+              this._realBgSrc = val;
+              this._isBgImg = true;
+              trackedBgImages.push(this);
+              imgSrcDesc.set.call(this, isBgOff ? BLACK_PIXEL_PNG : val);
+              return;
+            }
+            imgSrcDesc.set.call(this, val);
+          },
+          configurable: true
+        });
+      }
+
+      function toggleBg(off) {
+        isBgOff = off;
+        document.body.classList.toggle('off-bg', off);
+        for (var i = 0; i < trackedBgImages.length; i++) {
+          var img = trackedBgImages[i];
+          if (img._realBgSrc) {
+            imgSrcDesc.set.call(img, off ? BLACK_PIXEL_PNG : img._realBgSrc);
+          }
+        }
+      }
+
+      var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function(img) {
+        if (isBgOff && img && (img._isBgImg || isBlockedBgUrl(img.src))) return;
+        return origDrawImage.apply(this, arguments);
+      };
+
+      var emptyBgPatternCanvas = document.createElement('canvas');
+      emptyBgPatternCanvas.width = 1;
+      emptyBgPatternCanvas.height = 1;
+      var emptyCtx = emptyBgPatternCanvas.getContext('2d');
+      emptyCtx.fillStyle = '#000';
+      emptyCtx.fillRect(0, 0, 1, 1);
+
+      var origCreatePattern = CanvasRenderingContext2D.prototype.createPattern;
+      CanvasRenderingContext2D.prototype.createPattern = function(img, rep) {
+        if (isBgOff && img && (img._isBgImg || isBlockedBgUrl(img.src))) {
+          return origCreatePattern.call(this, emptyBgPatternCanvas, rep);
+        }
+        return origCreatePattern.apply(this, arguments);
+      };
+
+      var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect = function(x, y, w, h) {
+        if (isBgOff && w === 384 && h === 448 && x === 32 && y === 16) {
+          var prevStyle = this.fillStyle;
+          var prevAlpha = this.globalAlpha;
+          this.fillStyle = '#000000';
+          this.globalAlpha = 1;
+          origFillRect.call(this, x, y, w, h);
+          this.fillStyle = prevStyle;
+          this.globalAlpha = prevAlpha;
+          return;
+        }
+        return origFillRect.apply(this, arguments);
+      };
+
       var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
@@ -211,15 +305,20 @@
       }
 
       var lastToggleKeyTime = 0, lastToggleKeyCode = null;
+      function toggleJoystickOption() {
+        var wrapJoy = document.getElementById('wrapJoystick');
+        if (!wrapJoy) return;
+        var isHidden = window.getComputedStyle(wrapJoy).display === 'none';
+        wrapJoy.style.display = isHidden ? 'inline-block' : 'none';
+      }
+
       function checkDoubleTapToggle(code) {
         if (code === 90 || code === 32) {
           var now = origPerfNow();
-          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 400) {
-            var wrapJoy = document.getElementById('wrapJoystick');
-            if (wrapJoy) {
-              wrapJoy.style.display = (wrapJoy.style.display === 'none') ? 'inline-block' : 'none';
-            }
+          if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 500) {
+            toggleJoystickOption();
             lastToggleKeyTime = 0;
+            lastToggleKeyCode = null;
           } else {
             lastToggleKeyTime = now;
             lastToggleKeyCode = code;
@@ -252,6 +351,7 @@
       }
 
       function kd(e, keyCode) {
+        if ((keyCode === 16 || keyCode === 90) && manualPressed[keyCode]) return;
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
         if (keyCode === 90 && autoState[90]) stopAutoZ();
         if (e) e.style.background = 'red';
@@ -354,10 +454,13 @@
       joyZone.addEventListener('pointercancel', endJoystick);
       joyZone.addEventListener('lostpointercapture', resetJoystick);
 
-      window.addEventListener('keydown', function(e) {
+      document.addEventListener('keydown', function(e) {
         if (!e.isTrusted || e.repeat) return;
-        checkDoubleTapToggle(e.keyCode || e.which);
-      });
+        var code = e.keyCode || e.which;
+        if (code === 90 || code === 32 || e.code === 'KeyZ' || e.code === 'Space') {
+          checkDoubleTapToggle(code === 32 || e.code === 'Space' ? 32 : 90);
+        }
+      }, true);
 
       document.getElementById('softkbd').addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
       document.getElementById('softkbd').addEventListener('touchmove', function(e) { e.preventDefault(); }, { passive: false });
