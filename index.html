@@ -249,9 +249,6 @@
         return origFillRect.apply(this, arguments);
       };
 
-      var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
-      var autoZActive = false, autoZToggle = false, autoZFrameCount = 0;
-
       var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
@@ -269,22 +266,6 @@
 
       window.requestAnimationFrame = function(callback) {
         return origRAF(function() {
-          if (autoZActive && autoState[90] && !manualPressed[90]) {
-            autoZFrameCount++;
-            if (autoZFrameCount >= 2) {
-              autoZFrameCount = 0;
-              autoZToggle = !autoZToggle;
-              var btn = document.getElementById('btnZ');
-              if (autoZToggle) {
-                if (btn) btn.style.background = 'red';
-                registerZOrSpaceTap();
-                fireGameKey('keydown', 90);
-              } else {
-                if (btn) btn.style.background = '#222';
-                fireGameKey('keyup', 90);
-              }
-            }
-          }
           callback(performance.now());
         });
       };
@@ -302,6 +283,9 @@
         else if (document.getElementById('highFps').checked) fpsScale = 1.5;
         else fpsScale = 1.0;
       }
+
+      var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
+      var autoZTimer = null, autoZToggle = false;
 
       var KEY_MAP = {
         37: { key: 'ArrowLeft', code: 'ArrowLeft' },
@@ -345,17 +329,29 @@
       }
 
       function startAutoZ() {
-        autoZActive = true;
+        stopAutoZ();
         autoZToggle = true;
-        autoZFrameCount = 0;
         var btnZ = document.getElementById('btnZ');
         if (btnZ) btnZ.style.background = 'red';
         registerZOrSpaceTap();
         fireGameKey('keydown', 90);
+        autoZTimer = setInterval(function() {
+          if (!autoState[90] || manualPressed[90]) return;
+          autoZToggle = !autoZToggle;
+          var btn = document.getElementById('btnZ');
+          if (autoZToggle) {
+            if (btn) btn.style.background = 'red';
+            registerZOrSpaceTap();
+            fireGameKey('keydown', 90);
+          } else {
+            if (btn) btn.style.background = '#222';
+            fireGameKey('keyup', 90);
+          }
+        }, 20);
       }
 
       function stopAutoZ() {
-        autoZActive = false;
+        if (autoZTimer) { clearInterval(autoZTimer); autoZTimer = null; }
       }
 
       function kd(e, keyCode) {
