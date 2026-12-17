@@ -334,22 +334,17 @@
         window.dispatchEvent(ev);
       }
 
-      var lastToggleKeyTime = 0, lastToggleKeyCode = null, lastToggleFired = 0;
-      function toggleJoystickOption() {
-        var now = origPerfNow();
-        if (now - lastToggleFired < 300) return;
-        lastToggleFired = now;
+      var lastToggleKeyTime = 0, lastToggleKeyCode = null;
+      function hideJoystickOption() {
         var wrapJoy = document.getElementById('wrapJoystick');
-        if (!wrapJoy) return;
-        var isHidden = window.getComputedStyle(wrapJoy).display === 'none';
-        wrapJoy.style.display = isHidden ? 'inline-block' : 'none';
+        if (wrapJoy) wrapJoy.style.display = 'none';
       }
 
       function checkDoubleTapToggle(code) {
         if (code === 90 || code === 32) {
           var now = origPerfNow();
           if (lastToggleKeyCode === code && (now - lastToggleKeyTime) < 800 && (now - lastToggleKeyTime) > 30) {
-            toggleJoystickOption();
+            hideJoystickOption();
             lastToggleKeyTime = 0;
             lastToggleKeyCode = null;
           } else {
