@@ -45,7 +45,7 @@
       .softkbd input.btn-sm { font-size: 26px; }
       .joystick-zone {
         position: fixed; left: 36px; bottom: 36px; width: 250px; height: 250px;
-        border-radius: 50%; border:3px solid #888; background: rgba(34, 34, 34, 0.45);
+        border-radius: 50%; border: 3px solid #888; background: rgba(34, 34, 34, 0.45);
         pointer-events: auto; display: none; touch-action: none;
       }
       .joystick-knob {
@@ -115,6 +115,55 @@
 
       var isLowQuality = false;
       var trackedBgImages = [];
+      var recoloredSheets = new WeakMap();
+
+      var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+      var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+
+      function buildRecoloredSheet(img, kind) {
+        var cached = recoloredSheets.get(img);
+        if (cached) return cached;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (!w || !h) return null;
+        var c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        var ctx = c.getContext('2d');
+        origDrawImage.call(ctx, img, 0, 0);
+        try {
+          var imgData = ctx.getImageData(0, 0, w, h);
+          var d = imgData.data;
+          for (var i = 0; i < d.length; i += 4) {
+            var a = d[i + 3];
+            if (a === 0) continue;
+            var r = d[i], g = d[i + 1], b = d[i + 2];
+            var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (kind === 'bullet') {
+              var boost = Math.min(255, lum * 1.15 + 35);
+              d[i] = Math.min(255, Math.round(boost * 0.62));
+              d[i + 1] = Math.min(255, Math.round(boost * 0.92 + 20));
+              d[i + 2] = 255;
+            } else if (kind === 'fairy') {
+              var rowBlock = Math.floor(i / 4 / w / 32);
+              if (rowBlock % 2 === 0) {
+                d[i] = Math.min(255, Math.round(lum * 1.1 + 95));
+                d[i + 1] = Math.min(255, Math.round(lum * 0.45 + 25));
+                d[i + 2] = Math.min(255, Math.round(lum * 0.95 + 85));
+              } else {
+                d[i] = Math.min(255, Math.round(lum * 0.35 + 20));
+                d[i + 1] = Math.min(255, Math.round(lum * 1.05 + 85));
+                d[i + 2] = Math.min(255, Math.round(lum * 1.1 + 95));
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          recoloredSheets.set(img, c);
+          return c;
+        } catch (err) {
+          return null;
+        }
+      }
 
       var imgSrcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
       if (imgSrcDesc && imgSrcDesc.set) {
@@ -150,33 +199,22 @@
         }
       }
 
-      var fairyTintToggle = false;
-      var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage = function(img) {
         if (isLowQuality && img) {
           if (img._isBgImg || isBlockedBgUrl(img.src)) return;
           var kind = img._spriteKind;
-          if (!kind) {
-            var s = (img.src || '').toLowerCase();
+          if (!kind && img.src) {
+            var s = img.src.toLowerCase();
             if (s.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
             else if (s.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
           }
-          if (kind === 'bullet') {
-            var prevF = this.filter;
-            this.filter = 'grayscale(100%) sepia(100%) hue-rotate(155deg) saturate(260%) brightness(1.35)';
-            origDrawImage.apply(this, arguments);
-            this.filter = prevF;
-            return;
-          }
-          if (kind === 'fairy') {
-            var prevF2 = this.filter;
-            fairyTintToggle = !fairyTintToggle;
-            this.filter = fairyTintToggle
-              ? 'sepia(100%) hue-rotate(285deg) saturate(380%) brightness(1.15)'
-              : 'sepia(100%) hue-rotate(155deg) saturate(380%) brightness(1.15)';
-            origDrawImage.apply(this, arguments);
-            this.filter = prevF2;
-            return;
+          if (kind === 'bullet' || kind === 'fairy') {
+            var sheet = buildRecoloredSheet(img, kind);
+            if (sheet) {
+              var args = Array.prototype.slice.call(arguments);
+              args[0] = sheet;
+              return origDrawImage.apply(this, args);
+            }
           }
         }
         return origDrawImage.apply(this, arguments);
@@ -187,7 +225,7 @@
       emptyBgPatternCanvas.height = 1;
       var emptyCtx = emptyBgPatternCanvas.getContext('2d');
       emptyCtx.fillStyle = '#000';
-      emptyCtx.fillRect(0, 0, 1, 1);
+      origFillRect.call(emptyCtx, 0, 0, 1, 1);
 
       var origCreatePattern = CanvasRenderingContext2D.prototype.createPattern;
       CanvasRenderingContext2D.prototype.createPattern = function(img, rep) {
@@ -197,7 +235,6 @@
         return origCreatePattern.apply(this, arguments);
       };
 
-      var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect = function(x, y, w, h) {
         if (isLowQuality && w === 384 && h === 448 && x === 32 && y === 16) {
           var prevStyle = this.fillStyle;
