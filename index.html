@@ -402,18 +402,22 @@
         });
       };
 
+      var lastFpsId = null;
       function updateFpsScale(el) {
-        var ids = ['lowFps1', 'lowFps2', 'lowFps3', 'highFps'];
-        if (el && el.checked) {
-          for (var i = 0; i < ids.length; i++) {
-            if (ids[i] !== el.id) document.getElementById(ids[i]).checked = false;
+        if (el && el.checked) lastFpsId = el.id;
+        var map = { lowFps1: 0.75, lowFps2: 0.5, lowFps3: 0.25, highFps: 1.5 };
+        if (lastFpsId && document.getElementById(lastFpsId).checked) {
+          fpsScale = map[lastFpsId];
+          return;
+        }
+        var ids = ['lowFps3', 'lowFps2', 'lowFps1', 'highFps'];
+        for (var i = 0; i < ids.length; i++) {
+          if (document.getElementById(ids[i]).checked) {
+            fpsScale = map[ids[i]];
+            return;
           }
         }
-        if (document.getElementById('lowFps3').checked) fpsScale = 0.25;
-        else if (document.getElementById('lowFps2').checked) fpsScale = 0.5;
-        else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
-        else if (document.getElementById('highFps').checked) fpsScale = 1.5;
-        else fpsScale = 1.0;
+        fpsScale = 1.0;
       }
 
       var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
