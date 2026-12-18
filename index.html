@@ -330,13 +330,27 @@
       function kd(e, keyCode) {
         if ((keyCode === 16 || keyCode === 90) && manualPressed[keyCode]) return;
         if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = true;
+        if (keyCode === 90 && autoState[90]) {
+          if (e) e.style.background = '#222';
+          registerZOrSpaceTap();
+          fireGameKey('keyup', 90);
+          return;
+        }
         if (e) e.style.background = 'red';
         if (keyCode === 90 || keyCode === 32) registerZOrSpaceTap();
         fireGameKey('keydown', keyCode);
       }
 
       function ku(e, keyCode) {
-        if (keyCode === 16 || keyCode === 90) manualPressed[keyCode] = false;
+        if (keyCode === 16 || keyCode === 90) {
+          if (!manualPressed[keyCode]) return;
+          manualPressed[keyCode] = false;
+        }
+        if (keyCode === 90 && autoState[90]) {
+          if (e) e.style.background = 'red';
+          fireGameKey('keydown', 90);
+          return;
+        }
         if ((keyCode === 16 || keyCode === 90) && autoState[keyCode]) return;
         if (e) e.style.background = '#222';
         fireGameKey('keyup', keyCode);
@@ -419,10 +433,33 @@
       joyZone.addEventListener('lostpointercapture', resetJoystick);
 
       window.addEventListener('keydown', function(e) {
-        if (!e.isTrusted || e.repeat) return;
+        if (!e.isTrusted) return;
         var code = e.keyCode || e.which;
         if (code === 90 || code === 32 || e.code === 'KeyZ' || e.code === 'Space') {
-          registerZOrSpaceTap();
+          if (!e.repeat) registerZOrSpaceTap();
+        }
+        if ((code === 90 || e.code === 'KeyZ') && autoState[90]) {
+          e.stopImmediatePropagation();
+          if (!manualPressed[90]) {
+            manualPressed[90] = true;
+            var btnZ = document.getElementById('btnZ');
+            if (btnZ) btnZ.style.background = '#222';
+            fireGameKey('keyup', 90);
+          }
+        }
+      }, true);
+
+      window.addEventListener('keyup', function(e) {
+        if (!e.isTrusted) return;
+        var code = e.keyCode || e.which;
+        if ((code === 90 || e.code === 'KeyZ') && autoState[90]) {
+          e.stopImmediatePropagation();
+          if (manualPressed[90]) {
+            manualPressed[90] = false;
+            var btnZ = document.getElementById('btnZ');
+            if (btnZ) btnZ.style.background = 'red';
+            fireGameKey('keydown', 90);
+          }
         }
       }, true);
 
