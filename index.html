@@ -65,6 +65,7 @@
         <label><input type="checkbox" id="highFps" onchange="updateFpsScale(this)">High FPS</label>
       </div>
       <div style="margin-top:8px;">
+        <label><input type="checkbox" id="autoDeathbomb" onchange="window.isAutoDeathbomb = this.checked">Auto Deathbomb</label>
         <label><input type="checkbox" id="autoShift" onchange="toggleAutoKey(16, this.checked)">Auto Shift</label>
         <label><input type="checkbox" id="autoZ" onchange="toggleAutoKey(90, this.checked)">Auto Z</label>
         <label id="wrapJoystick"><input type="checkbox" id="useJoystick" onchange="toggleCtrlMode(this.checked)">Joystick</label>
@@ -94,6 +95,8 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      window.isAutoDeathbomb = false;
+
       (function() {
         var audioContexts = [];
         var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
@@ -119,7 +122,62 @@
         window.addEventListener('pointerup', unlockAudio, { capture: true });
         window.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
         window.addEventListener('keydown', unlockAudio, { capture: true });
+
+        var pldeadBuffer = null;
+        if (OrigAudioContext && OrigAudioContext.prototype.decodeAudioData) {
+          var origDecode = OrigAudioContext.prototype.decodeAudioData;
+          OrigAudioContext.prototype.decodeAudioData = function(arrayBuffer, success, error) {
+            var isPldead = arrayBuffer && arrayBuffer._isPldead;
+            return origDecode.call(this, arrayBuffer, function(decoded) {
+              if (isPldead) pldeadBuffer = decoded;
+              if (success) success(decoded);
+            }, error);
+          };
+        }
+
+        var origFetch = window.fetch;
+        window.fetch = function(input) {
+          var isPldead = typeof input === 'string' && input.indexOf('se_pldead00') !== -1;
+          if (window.isAutoDeathbomb && isPldead) {
+            triggerDeathbomb();
+          }
+          var p = origFetch.apply(this, arguments);
+          if (isPldead) {
+            return p.then(function(res) {
+              var origArrBuf = res.arrayBuffer.bind(res);
+              res.arrayBuffer = function() {
+                return origArrBuf().then(function(buf) {
+                  buf._isPldead = true;
+                  return buf;
+                });
+              };
+              return res;
+            });
+          }
+          return p;
+        };
+
+        if (window.AudioBufferSourceNode) {
+          var origStart = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function() {
+            if (window.isAutoDeathbomb && pldeadBuffer && this.buffer === pldeadBuffer) {
+              triggerDeathbomb();
+            }
+            return origStart.apply(this, arguments);
+          };
+        }
       })();
+
+      var lastDeathbombTime = 0;
+      function triggerDeathbomb() {
+        var now = performance.now();
+        if (now - lastDeathbombTime < 150) return;
+        lastDeathbombTime = now;
+        fireGameKey('keydown', 88);
+        setTimeout(function() {
+          fireGameKey('keyup', 88);
+        }, 50);
+      }
 
       var BLACK_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
       var BG_FILES = [
