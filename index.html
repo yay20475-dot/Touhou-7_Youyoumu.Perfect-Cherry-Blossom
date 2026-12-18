@@ -162,12 +162,7 @@
             if (a === 0) continue;
             var r = d[i], g = d[i + 1], b = d[i + 2];
             var lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            if (kind === 'bullet') {
-              var boost = Math.min(255, lum * 1.15 + 35);
-              d[i] = Math.min(255, Math.round(boost * 0.62));
-              d[i + 1] = Math.min(255, Math.round(boost * 0.92 + 20));
-              d[i + 2] = 255;
-            } else if (kind === 'fairy') {
+            if (kind === 'fairy') {
               var rowBlock = Math.floor(i / 4 / w / 32);
               if (rowBlock % 2 === 0) {
                 d[i] = Math.min(255, Math.round(lum * 1.1 + 95));
@@ -196,7 +191,7 @@
           },
           set: function(val) {
             var lower = String(val || '').toLowerCase();
-            if (lower.indexOf('etama') !== -1) this._spriteKind = 'bullet';
+            if (lower.indexOf('etama.png') !== -1) this._spriteKind = 'bullet';
             else if (lower.indexOf('enm') !== -1) this._spriteKind = 'fairy';
             if (isBlockedBgUrl(val)) {
               this._realBgSrc = val;
@@ -228,10 +223,50 @@
           var kind = img._spriteKind;
           if (!kind && img.src) {
             var s = img.src.toLowerCase();
-            if (s.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
+            if (s.indexOf('etama.png') !== -1) kind = img._spriteKind = 'bullet';
             else if (s.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
           }
-          if (kind === 'bullet' || kind === 'fairy') {
+          if (kind === 'bullet') {
+            var dx, dy, dw, dh;
+            if (arguments.length === 9) {
+              var sy = arguments[2], sh = arguments[4];
+              if (sy < 128 && sh <= 32) {
+                return origDrawImage.apply(this, arguments);
+              }
+              dx = arguments[5];
+              dy = arguments[6];
+              dw = arguments[7];
+              dh = arguments[8];
+            } else if (arguments.length === 5) {
+              dx = arguments[1];
+              dy = arguments[2];
+              dw = arguments[3];
+              dh = arguments[4];
+            } else {
+              dx = arguments[1] || 0;
+              dy = arguments[2] || 0;
+              dw = img.width;
+              dh = img.height;
+            }
+
+            var radius = Math.max(2.5, Math.min(Math.abs(dw), Math.abs(dh)) * 0.38);
+            var cx = dx + dw * 0.5;
+            var cy = dy + dh * 0.5;
+
+            this.save();
+            this.beginPath();
+            this.arc(cx, cy, radius, 0, Math.PI * 2);
+            this.fillStyle = '#4da6ff';
+            this.fill();
+
+            this.beginPath();
+            this.arc(cx, cy, radius * 0.62, 0, Math.PI * 2);
+            this.fillStyle = '#ffffff';
+            this.fill();
+            this.restore();
+            return;
+          }
+          if (kind === 'fairy') {
             var sheet = buildRecoloredSheet(img, kind);
             if (sheet) {
               var args = Array.prototype.slice.call(arguments);
