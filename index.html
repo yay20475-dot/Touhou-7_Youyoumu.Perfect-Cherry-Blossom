@@ -178,20 +178,20 @@
         var prevFill = ctx.fillStyle;
 
         if (shape === 'circle') {
-          var r = Math.min(dw, dh) / 2;
+          var r = Math.min(dw, dh) * 0.28;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
           ctx.fillStyle = '#4da6ff';
           ctx.fill();
-          if (r > 2) {
+          if (r > 1.5) {
             ctx.beginPath();
             ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
             ctx.fillStyle = '#ffffff';
             ctx.fill();
           }
         } else if (shape === 'diamond') {
-          var hw = dw * 0.36;
-          var hh = dh * 0.48;
+          var hw = dw * 0.22;
+          var hh = dh * 0.30;
           ctx.beginPath();
           ctx.moveTo(cx, cy - hh);
           ctx.lineTo(cx + hw, cy);
@@ -200,46 +200,48 @@
           ctx.closePath();
           ctx.fillStyle = '#4da6ff';
           ctx.fill();
-          if (hw > 1.5 && hh > 1.5) {
+          if (hw > 1.2 && hh > 1.2) {
             ctx.beginPath();
-            ctx.moveTo(cx, cy - hh * 0.62);
+            ctx.moveTo(cx, cy - hh * 0.6);
             ctx.lineTo(cx + hw * 0.55, cy);
-            ctx.lineTo(cx, cy + hh * 0.62);
+            ctx.lineTo(cx, cy + hh * 0.6);
             ctx.lineTo(cx - hw * 0.55, cy);
             ctx.closePath();
             ctx.fillStyle = '#ffffff';
             ctx.fill();
           }
         } else if (shape === 'oval') {
-          var rx = dw * 0.42;
-          var ry = dh * 0.46;
+          var rx = dw * 0.25;
+          var ry = dh * 0.28;
           ctx.beginPath();
           ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
           ctx.fillStyle = '#4da6ff';
           ctx.fill();
-          if (rx > 2 && ry > 2) {
+          if (rx > 1.5 && ry > 1.5) {
             ctx.beginPath();
             ctx.ellipse(cx, cy, rx * 0.58, ry * 0.62, 0, 0, Math.PI * 2);
             ctx.fillStyle = '#ffffff';
             ctx.fill();
           }
         } else if (shape === 'rect') {
-          var rw = dw * 0.68;
-          var rh = dh * 0.88;
+          var rw = dw * 0.42;
+          var rh = dh * 0.55;
           var rx0 = cx - rw / 2;
           var ry0 = cy - rh / 2;
           ctx.fillStyle = '#4da6ff';
           origFillRect.call(ctx, rx0, ry0, rw, rh);
-          if (rw > 3 && rh > 3) {
+          if (rw > 2 && rh > 2) {
             ctx.fillStyle = '#ffffff';
             origFillRect.call(ctx, rx0 + rw * 0.22, ry0 + rh * 0.16, rw * 0.56, rh * 0.68);
           }
         } else if (shape === 'laser') {
+          var lw = dw * 0.5;
+          var lx0 = cx - lw / 2;
           ctx.fillStyle = '#4da6ff';
-          origFillRect.call(ctx, dx, dy, dw, dh);
-          if (dw > 2) {
+          origFillRect.call(ctx, lx0, dy, lw, dh);
+          if (lw > 1.5) {
             ctx.fillStyle = '#ffffff';
-            origFillRect.call(ctx, dx + dw * 0.25, dy, dw * 0.5, dh);
+            origFillRect.call(ctx, lx0 + lw * 0.25, dy, lw * 0.5, dh);
           }
         }
 
