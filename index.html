@@ -143,25 +143,6 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
-      function getLowQualityItemColor(sx, sy, sw, sh) {
-        if (sy === 240 && sw === 16 && sh === 16) {
-          var col = Math.floor(sx / 16);
-          switch (col) {
-            case 0: return '#ff3333';
-            case 1: return '#3388ff';
-            case 2: return '#ff5555';
-            case 3: return '#33dd55';
-            case 4: return '#ffaa00';
-            case 5: return '#ff44cc';
-            case 6: return '#cccccc';
-            case 7: return '#ff88cc';
-            case 8: return '#ffaaee';
-            case 9: return '#ff77bb';
-          }
-        }
-        return null;
-      }
-
       function getBulletShape(srcLower, sx, sy, sw, sh) {
         if (srcLower.indexOf('etama2') !== -1) {
           if (sy === 0 && sw === 64 && sh === 64) return 'circle';
@@ -172,6 +153,7 @@
           return 'laser';
         }
         if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
+          if (sy >= 224) return null;
           if (sy >= 128 && sx >= 128 && sw >= 64) return null;
           if (sw === 8 && sh === 8 && sy === 120) return 'circle';
           if (sw === 16 && sh === 16 && (sy === 32 || sy === 48 || sy === 80 || sy === 128)) return 'circle';
@@ -280,7 +262,31 @@
             var py = Math.floor(i / 4 / w);
 
             if (kind === 'bullet') {
-              if (py >= 240 && py < 256 && px < 160) continue;
+              if (py >= 240 && py < 256 && px < 160) {
+                var r0 = d[i], g0 = d[i + 1], b0 = d[i + 2];
+                if (r0 > 180 && g0 > 180 && b0 > 180) {
+                  var col = Math.floor(px / 16);
+                  var tint = [
+                    [235, 45, 45],
+                    [45, 115, 240],
+                    [235, 45, 45],
+                    [45, 200, 80],
+                    [240, 165, 20],
+                    [235, 65, 180],
+                    [245, 120, 180],
+                    [245, 120, 180],
+                    [245, 120, 180],
+                    [245, 120, 180]
+                  ][col];
+                  if (tint) {
+                    d[i] = tint[0];
+                    d[i + 1] = tint[1];
+                    d[i + 2] = tint[2];
+                  }
+                }
+                continue;
+              }
+              if (py >= 224 && py < 240 && px < 160) continue;
               var r = d[i], g = d[i + 1], b = d[i + 2];
               var lum = 0.299 * r + 0.587 * g + 0.114 * b;
               var boost = Math.min(255, lum * 1.15 + 35);
@@ -357,17 +363,6 @@
           if (kind === 'bullet' && arguments.length >= 9) {
             var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
             var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
-
-            if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-              var itemColor = getLowQualityItemColor(sx, sy, sw, sh);
-              if (itemColor) {
-                var prevFill = this.fillStyle;
-                this.fillStyle = itemColor;
-                origFillRect.call(this, dx, dy, dw, dh);
-                this.fillStyle = prevFill;
-                return;
-              }
-            }
 
             var shape = getBulletShape(srcLower, sx, sy, sw, sh);
             if (shape) {
