@@ -143,22 +143,20 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
-      function getLowQualityItemColor(srcLower, sx, sy, sw, sh) {
-        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-          if ((sy === 240 || sy === 224) && sw === 16 && sh === 16) {
-            var col = Math.floor(sx / 16);
-            switch (col) {
-              case 0: return '#ff3333';
-              case 1: return '#3388ff';
-              case 2: return '#ff3333';
-              case 3: return '#33dd55';
-              case 4: return '#ffaa00';
-              case 5: return '#ff44cc';
-              case 6: return '#ff77bb';
-              case 7: return '#ff77bb';
-              case 8: return '#ff77bb';
-              case 9: return '#ff77bb';
-            }
+      function getLowQualityItemColor(sx, sy, sw, sh) {
+        if (sy === 240 && sw === 16 && sh === 16) {
+          var col = Math.floor(sx / 16);
+          switch (col) {
+            case 0: return '#ff3333';
+            case 1: return '#3388ff';
+            case 2: return '#ff5555';
+            case 3: return '#33dd55';
+            case 4: return '#ffaa00';
+            case 5: return '#ff44cc';
+            case 6: return '#cccccc';
+            case 7: return '#ff88cc';
+            case 8: return '#ffaaee';
+            case 9: return '#ff77bb';
           }
         }
         return null;
@@ -191,18 +189,16 @@
         var cx = dx + dw / 2;
         var cy = dy + dh / 2;
         var prevFill = ctx.fillStyle;
-        var prevStroke = ctx.strokeStyle;
-        var prevLineW = ctx.lineWidth;
 
         if (shape === 'circle') {
           var r = Math.min(dw, dh) / 2;
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
-          ctx.fillStyle = '#3b9eff';
+          ctx.fillStyle = '#4da6ff';
           ctx.fill();
           if (r > 2) {
             ctx.beginPath();
-            ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+            ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
             ctx.fillStyle = '#ffffff';
             ctx.fill();
           }
@@ -215,9 +211,8 @@
           ctx.lineTo(cx, cy + hh);
           ctx.lineTo(cx - hw, cy);
           ctx.closePath();
-          ctx.fillStyle = '#3b9eff';
+          ctx.fillStyle = '#4da6ff';
           ctx.fill();
-
           if (hw > 1.5 && hh > 1.5) {
             ctx.beginPath();
             ctx.moveTo(cx, cy - hh * 0.62);
@@ -233,7 +228,7 @@
           var ry = dh * 0.46;
           ctx.beginPath();
           ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-          ctx.fillStyle = '#3b9eff';
+          ctx.fillStyle = '#4da6ff';
           ctx.fill();
           if (rx > 2 && ry > 2) {
             ctx.beginPath();
@@ -246,14 +241,14 @@
           var rh = dh * 0.88;
           var rx0 = cx - rw / 2;
           var ry0 = cy - rh / 2;
-          ctx.fillStyle = '#3b9eff';
+          ctx.fillStyle = '#4da6ff';
           origFillRect.call(ctx, rx0, ry0, rw, rh);
           if (rw > 3 && rh > 3) {
             ctx.fillStyle = '#ffffff';
             origFillRect.call(ctx, rx0 + rw * 0.22, ry0 + rh * 0.16, rw * 0.56, rh * 0.68);
           }
         } else if (shape === 'laser') {
-          ctx.fillStyle = '#3b9eff';
+          ctx.fillStyle = '#4da6ff';
           origFillRect.call(ctx, dx, dy, dw, dh);
           if (dw > 2) {
             ctx.fillStyle = '#ffffff';
@@ -262,8 +257,6 @@
         }
 
         ctx.fillStyle = prevFill;
-        ctx.strokeStyle = prevStroke;
-        ctx.lineWidth = prevLineW;
       }
 
       function buildRecoloredSheet(img, kind) {
@@ -287,7 +280,7 @@
             var py = Math.floor(i / 4 / w);
 
             if (kind === 'bullet') {
-              if (py >= 224 && py < 256 && px < 160) continue;
+              if (py >= 240 && py < 256 && px < 160) continue;
               var r = d[i], g = d[i + 1], b = d[i + 2];
               var lum = 0.299 * r + 0.587 * g + 0.114 * b;
               var boost = Math.min(255, lum * 1.15 + 35);
@@ -365,13 +358,15 @@
             var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
             var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
 
-            var itemColor = getLowQualityItemColor(srcLower, sx, sy, sw, sh);
-            if (itemColor) {
-              var prevFill = this.fillStyle;
-              this.fillStyle = itemColor;
-              origFillRect.call(this, dx, dy, dw, dh);
-              this.fillStyle = prevFill;
-              return;
+            if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
+              var itemColor = getLowQualityItemColor(sx, sy, sw, sh);
+              if (itemColor) {
+                var prevFill = this.fillStyle;
+                this.fillStyle = itemColor;
+                origFillRect.call(this, dx, dy, dw, dh);
+                this.fillStyle = prevFill;
+                return;
+              }
             }
 
             var shape = getBulletShape(srcLower, sx, sy, sw, sh);
