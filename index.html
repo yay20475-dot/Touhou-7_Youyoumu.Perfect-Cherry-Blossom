@@ -143,21 +143,21 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
-      function getLowQualityItemStyle(srcLower, sx, sy, sw, sh) {
+      function getLowQualityItemColor(srcLower, sx, sy, sw, sh) {
         if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
           if ((sy === 240 || sy === 224) && sw === 16 && sh === 16) {
             var col = Math.floor(sx / 16);
             switch (col) {
-              case 0: return { fill: '#ff2222', shape: 'rect' };
-              case 1: return { fill: '#2277ff', shape: 'rect' };
-              case 2: return { fill: '#ff3333', shape: 'rect' };
-              case 3: return { fill: '#22dd55', shape: 'rect' };
-              case 4: return { fill: '#ffaa00', shape: 'rect' };
-              case 5: return { fill: '#ff33aa', shape: 'rect' };
-              case 6: return { fill: '#ff77bb', shape: 'circle' };
-              case 7: return { fill: '#ff66aa', shape: 'circle' };
-              case 8: return { fill: '#ff99cc', shape: 'circle' };
-              case 9: return { fill: '#ff66aa', shape: 'circle' };
+              case 0: return '#ff3333';
+              case 1: return '#3388ff';
+              case 2: return '#ff3333';
+              case 3: return '#33dd55';
+              case 4: return '#ffaa00';
+              case 5: return '#ff44cc';
+              case 6: return '#ff77bb';
+              case 7: return '#ff77bb';
+              case 8: return '#ff77bb';
+              case 9: return '#ff77bb';
             }
           }
         }
@@ -365,32 +365,12 @@
             var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
             var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
 
-            var itemStyle = getLowQualityItemStyle(srcLower, sx, sy, sw, sh);
-            if (itemStyle) {
+            var itemColor = getLowQualityItemColor(srcLower, sx, sy, sw, sh);
+            if (itemColor) {
               var prevFill = this.fillStyle;
-              var prevStroke = this.strokeStyle;
-              var prevLw = this.lineWidth;
-
-              this.fillStyle = itemStyle.fill;
-              this.strokeStyle = '#ffffff';
-              this.lineWidth = 1;
-
-              if (itemStyle.shape === 'circle') {
-                var r = Math.min(dw, dh) * 0.42;
-                this.beginPath();
-                this.arc(dx + dw / 2, dy + dh / 2, r, 0, Math.PI * 2);
-                this.fill();
-                this.stroke();
-              } else {
-                var padW = dw * 0.12;
-                var padH = dh * 0.12;
-                origFillRect.call(this, dx + padW, dy + padH, dw - padW * 2, dh - padH * 2);
-                this.strokeRect(dx + padW, dy + padH, dw - padW * 2, dh - padH * 2);
-              }
-
+              this.fillStyle = itemColor;
+              origFillRect.call(this, dx, dy, dw, dh);
               this.fillStyle = prevFill;
-              this.strokeStyle = prevStroke;
-              this.lineWidth = prevLw;
               return;
             }
 
