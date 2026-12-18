@@ -11744,25 +11744,60 @@
         r.ctx.restore();
         this.markPass("bullets");
         r.ctx.save();
-        for (const it of this.items) {
-          const above = it.y < 0;
-          const emb = ITEM_SPRITES[it.type] + (above ? ITEM_ARROW_OFFSET : 0);
-          const sprite = this.assets.anms.etama.sprites.get(this.etamaItemBase + emb);
-          if (sprite) {
+        if (window.isLowQuality) {
+          for (const it of this.items) {
             const drawY = Math.max(8, it.y);
-            r.drawSpriteInBatch(
-              sprite.imageKey,
-              sprite.x,
-              sprite.y,
-              sprite.w,
-              sprite.h,
-              ox + it.x,
-              oy + drawY,
-              0,
-              1,
-              above ? 0.85 : 1,
-              "source-over"
-            );
+            const cx = ox + it.x;
+            const cy = oy + drawY;
+            let color = "#ff77cc";
+            let size = 10;
+            if (it.type === "power") {
+              color = "#ff3333";
+              size = 10;
+            } else if (it.type === "bigPower") {
+              color = "#ff3333";
+              size = 15;
+            } else if (it.type === "fullPower") {
+              color = "#ffdd00";
+              size = 15;
+            } else if (it.type === "point") {
+              color = "#3388ff";
+              size = 10;
+            } else if (it.type === "pointBullet") {
+              color = "#33ee55";
+              size = 7;
+            } else if (it.type === "bomb") {
+              color = "#00dd55";
+              size = 12;
+            } else if (it.type === "life") {
+              color = "#ff44aa";
+              size = 14;
+            }
+            const half = size / 2;
+            r.ctx.fillStyle = color;
+            r.ctx.fillRect(cx - half, cy - half, size, size);
+          }
+        } else {
+          for (const it of this.items) {
+            const above = it.y < 0;
+            const emb = ITEM_SPRITES[it.type] + (above ? ITEM_ARROW_OFFSET : 0);
+            const sprite = this.assets.anms.etama.sprites.get(this.etamaItemBase + emb);
+            if (sprite) {
+              const drawY = Math.max(8, it.y);
+              r.drawSpriteInBatch(
+                sprite.imageKey,
+                sprite.x,
+                sprite.y,
+                sprite.w,
+                sprite.h,
+                ox + it.x,
+                oy + drawY,
+                0,
+                1,
+                above ? 0.85 : 1,
+                "source-over"
+              );
+            }
           }
         }
         r.ctx.restore();
@@ -11770,7 +11805,7 @@
         const p = this.playerObj;
         this.playerEffects.draw(r, ox, oy);
         this.bombRunner?.draw(r, ox, oy);
-        if (this.focusEffectRunner) {
+        if (!window.isLowQuality && this.focusEffectRunner) {
           r.drawAnmFrame(this.focusEffectRunner.spriteFrame(), ox + p.x, oy + p.y);
         }
         this.drawPopups(r, ox, oy);
