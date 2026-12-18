@@ -143,6 +143,161 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
+      function getItemStyle(srcLower, sx, sy, sw, sh) {
+        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
+          if (sy >= 208 && sy < 256 && sx < 160) {
+            if (sy >= 224 && sy < 240) {
+              if (sx < 16) return { color: '#ff3333', size: 0.62, arrow: true };
+              if (sx < 32) return { color: '#3388ff', size: 0.62, arrow: true };
+              if (sx < 48) return { color: '#ff3333', size: 0.88, arrow: true };
+              if (sx < 64) return { color: '#00dd55', size: 0.62, arrow: true };
+              if (sx < 80) return { color: '#ffdd00', size: 0.88, arrow: true };
+              if (sx < 96) return { color: '#ff44aa', size: 0.88, arrow: true };
+              if (sx >= 128 && sx < 144) return { color: '#33ee55', size: 0.42, arrow: true };
+              return { color: '#ff77cc', size: 0.62, arrow: true };
+            }
+            if (sx < 16) return { color: '#ff3333', size: 0.62 };
+            if (sx < 32) return { color: '#3388ff', size: 0.62 };
+            if (sx < 48) return { color: '#ff3333', size: 0.88 };
+            if (sx < 64) return { color: '#00dd55', size: 0.62 };
+            if (sx < 80) return { color: '#ffdd00', size: 0.88 };
+            if (sx < 96) return { color: '#ff44aa', size: 0.88 };
+            if (sx >= 128 && sx < 144) return { color: '#33ee55', size: 0.42 };
+            return { color: '#ff77cc', size: 0.62 };
+          }
+        }
+        return null;
+      }
+
+      function drawVectorItem(ctx, item, dx, dy, dw, dh) {
+        var cx = dx + dw / 2;
+        var cy = dy + dh / 2;
+        var prevFill = ctx.fillStyle;
+
+        if (item.arrow) {
+          var r = Math.min(dw, dh) * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - r);
+          ctx.lineTo(cx + r, cy + r);
+          ctx.lineTo(cx - r, cy + r);
+          ctx.closePath();
+          ctx.fillStyle = item.color;
+          ctx.fill();
+        } else {
+          var w = dw * item.size;
+          var h = dh * item.size;
+          var x0 = cx - w / 2;
+          var y0 = cy - h / 2;
+
+          ctx.fillStyle = item.color;
+          origFillRect.call(ctx, x0, y0, w, h);
+
+          ctx.fillStyle = '#ffffff';
+          origFillRect.call(ctx, x0 + w * 0.25, y0 + h * 0.25, w * 0.5, h * 0.5);
+        }
+
+        ctx.fillStyle = prevFill;
+      }
+
+      function getBulletShape(srcLower, sx, sy, sw, sh) {
+        if (srcLower.indexOf('etama2') !== -1) {
+          if (sy === 0 && sw === 64 && sh === 64) return 'circle';
+          if (sy === 64 && sw === 32 && sh === 32) return 'oval';
+          if (sy >= 128) return 'oval';
+          return 'diamond';
+        }
+        if (srcLower.indexOf('etama3') !== -1 || srcLower.indexOf('etama4') !== -1) {
+          return 'laser';
+        }
+        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
+          if (sy >= 208) return null;
+          if (sy >= 128 && sx >= 128 && sw >= 64) return null;
+          if (sw === 8 && sh === 8 && sy === 120) return 'circle';
+          if (sw === 16 && sh === 16 && (sy === 32 || sy === 48 || sy === 80 || sy === 128)) return 'circle';
+          if (sw === 32 && sh === 32 && (sy === 176 || sy === 208)) return 'circle';
+          if (sw === 16 && sh === 16 && (sy === 16 || sy === 144)) return 'rect';
+          if (sw === 16 && sh === 16 && (sy === 0 || sy === 64 || sy === 96 || sy === 112)) return 'diamond';
+          if (sw === 32 && sh === 32 && sy === 144) return 'diamond';
+          if (sy === 0 && sx >= 128) return 'laser';
+          if (sw <= 64 && sh <= 64) return 'oval';
+        }
+        return null;
+      }
+
+      function drawVectorBullet(ctx, shape, dx, dy, dw, dh) {
+        var cx = dx + dw / 2;
+        var cy = dy + dh / 2;
+        var prevFill = ctx.fillStyle;
+
+        if (shape === 'circle') {
+          var r = Math.min(dw, dh) / 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#4da6ff';
+          ctx.fill();
+          if (r > 2) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+          }
+        } else if (shape === 'diamond') {
+          var hw = dw * 0.36;
+          var hh = dh * 0.48;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - hh);
+          ctx.lineTo(cx + hw, cy);
+          ctx.lineTo(cx, cy + hh);
+          ctx.lineTo(cx - hw, cy);
+          ctx.closePath();
+          ctx.fillStyle = '#4da6ff';
+          ctx.fill();
+          if (hw > 1.5 && hh > 1.5) {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - hh * 0.62);
+            ctx.lineTo(cx + hw * 0.55, cy);
+            ctx.lineTo(cx, cy + hh * 0.62);
+            ctx.lineTo(cx - hw * 0.55, cy);
+            ctx.closePath();
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+          }
+        } else if (shape === 'oval') {
+          var rx = dw * 0.42;
+          var ry = dh * 0.46;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#4da6ff';
+          ctx.fill();
+          if (rx > 2 && ry > 2) {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rx * 0.58, ry * 0.62, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+          }
+        } else if (shape === 'rect') {
+          var rw = dw * 0.68;
+          var rh = dh * 0.88;
+          var rx0 = cx - rw / 2;
+          var ry0 = cy - rh / 2;
+          ctx.fillStyle = '#4da6ff';
+          origFillRect.call(ctx, rx0, ry0, rw, rh);
+          if (rw > 3 && rh > 3) {
+            ctx.fillStyle = '#ffffff';
+            origFillRect.call(ctx, rx0 + rw * 0.22, ry0 + rh * 0.16, rw * 0.56, rh * 0.68);
+          }
+        } else if (shape === 'laser') {
+          ctx.fillStyle = '#4da6ff';
+          origFillRect.call(ctx, dx, dy, dw, dh);
+          if (dw > 2) {
+            ctx.fillStyle = '#ffffff';
+            origFillRect.call(ctx, dx + dw * 0.25, dy, dw * 0.5, dh);
+          }
+        }
+
+        ctx.fillStyle = prevFill;
+      }
+
       function buildRecoloredSheet(img, kind) {
         var cached = recoloredSheets.get(img);
         if (cached) return cached;
@@ -160,18 +315,28 @@
           for (var i = 0; i < d.length; i += 4) {
             var a = d[i + 3];
             if (a === 0) continue;
-            var r = d[i], g = d[i + 1], b = d[i + 2];
-            var lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            if (kind === 'fairy') {
-              var rowBlock = Math.floor(i / 4 / w / 32);
+            var px = (i / 4) % w;
+            var py = Math.floor(i / 4 / w);
+
+            if (kind === 'bullet') {
+              if (py >= 208 && py < 256 && px < 160) continue;
+              var r = d[i], g = d[i + 1], b = d[i + 2];
+              var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              var boost = Math.min(255, lum * 1.15 + 35);
+              d[i] = Math.min(255, Math.round(boost * 0.62));
+              d[i + 1] = Math.min(255, Math.round(boost * 0.92 + 20));
+              d[i + 2] = 255;
+            } else if (kind === 'fairy') {
+              var lumF = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              var rowBlock = Math.floor(py / 32);
               if (rowBlock % 2 === 0) {
-                d[i] = Math.min(255, Math.round(lum * 1.1 + 95));
-                d[i + 1] = Math.min(255, Math.round(lum * 0.45 + 25));
-                d[i + 2] = Math.min(255, Math.round(lum * 0.95 + 85));
+                d[i] = Math.min(255, Math.round(lumF * 1.1 + 95));
+                d[i + 1] = Math.min(255, Math.round(lumF * 0.45 + 25));
+                d[i + 2] = Math.min(255, Math.round(lumF * 0.95 + 85));
               } else {
-                d[i] = Math.min(255, Math.round(lum * 0.35 + 20));
-                d[i + 1] = Math.min(255, Math.round(lum * 1.05 + 85));
-                d[i + 2] = Math.min(255, Math.round(lum * 1.1 + 95));
+                d[i] = Math.min(255, Math.round(lumF * 0.35 + 20));
+                d[i + 1] = Math.min(255, Math.round(lumF * 1.05 + 85));
+                d[i + 2] = Math.min(255, Math.round(lumF * 1.1 + 95));
               }
             }
           }
@@ -191,7 +356,7 @@
           },
           set: function(val) {
             var lower = String(val || '').toLowerCase();
-            if (lower.indexOf('etama.png') !== -1) this._spriteKind = 'bullet';
+            if (lower.indexOf('etama') !== -1) this._spriteKind = 'bullet';
             else if (lower.indexOf('enm') !== -1) this._spriteKind = 'fairy';
             if (isBlockedBgUrl(val)) {
               this._realBgSrc = val;
@@ -220,53 +385,32 @@
       CanvasRenderingContext2D.prototype.drawImage = function(img) {
         if (isLowQuality && img) {
           if (img._isBgImg || isBlockedBgUrl(img.src)) return;
+
+          var srcLower = (img.src || '').toLowerCase();
           var kind = img._spriteKind;
-          if (!kind && img.src) {
-            var s = img.src.toLowerCase();
-            if (s.indexOf('etama.png') !== -1) kind = img._spriteKind = 'bullet';
-            else if (s.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
+          if (!kind && srcLower) {
+            if (srcLower.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
+            else if (srcLower.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
           }
-          if (kind === 'bullet') {
-            var dx, dy, dw, dh;
-            if (arguments.length === 9) {
-              var sy = arguments[2], sh = arguments[4];
-              if (sy < 128 && sh <= 32) {
-                return origDrawImage.apply(this, arguments);
-              }
-              dx = arguments[5];
-              dy = arguments[6];
-              dw = arguments[7];
-              dh = arguments[8];
-            } else if (arguments.length === 5) {
-              dx = arguments[1];
-              dy = arguments[2];
-              dw = arguments[3];
-              dh = arguments[4];
-            } else {
-              dx = arguments[1] || 0;
-              dy = arguments[2] || 0;
-              dw = img.width;
-              dh = img.height;
+
+          if (kind === 'bullet' && arguments.length >= 9) {
+            var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
+            var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
+
+            var itemStyle = getItemStyle(srcLower, sx, sy, sw, sh);
+            if (itemStyle) {
+              drawVectorItem(this, itemStyle, dx, dy, dw, dh);
+              return;
             }
 
-            var radius = Math.max(2.5, Math.min(Math.abs(dw), Math.abs(dh)) * 0.38);
-            var cx = dx + dw * 0.5;
-            var cy = dy + dh * 0.5;
-
-            this.save();
-            this.beginPath();
-            this.arc(cx, cy, radius, 0, Math.PI * 2);
-            this.fillStyle = '#4da6ff';
-            this.fill();
-
-            this.beginPath();
-            this.arc(cx, cy, radius * 0.62, 0, Math.PI * 2);
-            this.fillStyle = '#ffffff';
-            this.fill();
-            this.restore();
-            return;
+            var shape = getBulletShape(srcLower, sx, sy, sw, sh);
+            if (shape) {
+              drawVectorBullet(this, shape, dx, dy, dw, dh);
+              return;
+            }
           }
-          if (kind === 'fairy') {
+
+          if (kind === 'bullet' || kind === 'fairy') {
             var sheet = buildRecoloredSheet(img, kind);
             if (sheet) {
               var args = Array.prototype.slice.call(arguments);
