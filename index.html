@@ -276,18 +276,6 @@
               d[i] = Math.min(255, Math.round(boost * 0.62));
               d[i + 1] = Math.min(255, Math.round(boost * 0.92 + 20));
               d[i + 2] = 255;
-            } else if (kind === 'fairy') {
-              var lumF = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-              var rowBlock = Math.floor(py / 32);
-              if (rowBlock % 2 === 0) {
-                d[i] = Math.min(255, Math.round(lumF * 1.1 + 95));
-                d[i + 1] = Math.min(255, Math.round(lumF * 0.45 + 25));
-                d[i + 2] = Math.min(255, Math.round(lumF * 0.95 + 85));
-              } else {
-                d[i] = Math.min(255, Math.round(lumF * 0.35 + 20));
-                d[i + 1] = Math.min(255, Math.round(lumF * 1.05 + 85));
-                d[i + 2] = Math.min(255, Math.round(lumF * 1.1 + 95));
-              }
             }
           }
           ctx.putImageData(imgData, 0, 0);
@@ -307,7 +295,6 @@
           set: function(val) {
             var lower = String(val || '').toLowerCase();
             if (lower.indexOf('etama') !== -1) this._spriteKind = 'bullet';
-            else if (lower.indexOf('enm') !== -1) this._spriteKind = 'fairy';
             if (isBlockedBgUrl(val)) {
               this._realBgSrc = val;
               this._isBgImg = true;
@@ -340,7 +327,6 @@
           var kind = img._spriteKind;
           if (!kind && srcLower) {
             if (srcLower.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
-            else if (srcLower.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
           }
 
           if (kind === 'bullet' && arguments.length >= 9) {
@@ -354,7 +340,7 @@
             }
           }
 
-          if (kind === 'bullet' || kind === 'fairy') {
+          if (kind === 'bullet') {
             var sheet = buildRecoloredSheet(img, kind);
             if (sheet) {
               var args = Array.prototype.slice.call(arguments);
