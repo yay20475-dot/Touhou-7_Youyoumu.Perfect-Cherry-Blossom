@@ -12792,6 +12792,7 @@
       r.drawAnmFrame(this.header.spriteFrame(), 0, 0);
       if (this.extraMode) {
         const labels = ["Extra", "Phantasm"];
+        const capturedCount = loadSaveData().capturedSpells.length;
         labels.forEach((label, i) => {
           const unlocked = i === 0 || isPhantasmUnlocked();
           const focused = i === this.cursor;
@@ -12804,6 +12805,12 @@
             size: 22,
             color: !unlocked ? "rgba(130,120,140,0.4)" : focused ? "#ffe0f0" : "rgba(220,190,220,0.55)"
           });
+          if (i === 1 && !unlocked) {
+            r.text(`(Spell Cards: ${capturedCount}/60)`, 380, y + 8, {
+              size: 13,
+              color: "rgba(200,170,200,0.65)"
+            });
+          }
           if (focused) drawCursorArrow(r, 236, y + 10, frameCounter);
         });
         hint(r, "Up/Down Move    Z Decide    X Back");
