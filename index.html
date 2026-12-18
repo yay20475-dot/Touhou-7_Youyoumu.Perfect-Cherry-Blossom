@@ -94,6 +94,29 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      (function() {
+        var audioContexts = [];
+        var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
+        if (OrigAudioContext) {
+          window.AudioContext = window.webkitAudioContext = function() {
+            var ctx = new OrigAudioContext();
+            audioContexts.push(ctx);
+            return ctx;
+          };
+        }
+
+        function unlockAudio() {
+          for (var i = 0; i < audioContexts.length; i++) {
+            if (audioContexts[i].state === 'suspended') {
+              audioContexts[i].resume();
+            }
+          }
+        }
+
+        window.addEventListener('pointerdown', unlockAudio, { capture: true });
+        window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+        window.addEventListener('keydown', unlockAudio, { capture: true });
+      })();
       var BLACK_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
       var BG_FILES = [
         'stg1bg.png', 'stg2bg.png', 'stg3bg.png',
