@@ -9442,7 +9442,9 @@
       if (this.stageClear) return;
       this.stageClear = true;
       this.clearTimer = 1;
-      recordStageClear(this.stageNumber, this.mode);
+      if (this.continuesUsed === 0) {
+        recordStageClear(this.stageNumber, this.mode);
+      }
     }
     isDialogueActive() {
       return !!this.dialogue && !this.dialogue.done;
