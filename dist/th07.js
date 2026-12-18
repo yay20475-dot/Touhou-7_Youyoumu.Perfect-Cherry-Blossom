@@ -1,5 +1,52 @@
 "use strict";
 (() => {
+  const STORAGE_KEY = "th07_save_data";
+  function loadSaveData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          clearedMain: !!parsed.clearedMain,
+          clearedExtra: !!parsed.clearedExtra,
+          capturedSpells: Array.isArray(parsed.capturedSpells) ? parsed.capturedSpells : []
+        };
+      }
+    } catch {}
+    return { clearedMain: false, clearedExtra: false, capturedSpells: [] };
+  }
+  function writeSaveData(data) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {}
+  }
+  function recordSpellCapture(spellId) {
+    const data = loadSaveData();
+    if (!data.capturedSpells.includes(spellId)) {
+      data.capturedSpells.push(spellId);
+      writeSaveData(data);
+    }
+  }
+  function recordStageClear(stageNumber, mode) {
+    const data = loadSaveData();
+    let changed = false;
+    if (stageNumber === 6 && mode === "arcade" && !data.clearedMain) {
+      data.clearedMain = true;
+      changed = true;
+    }
+    if (stageNumber === 7 && (mode === "arcade" || mode === "extra") && !data.clearedExtra) {
+      data.clearedExtra = true;
+      changed = true;
+    }
+    if (changed) writeSaveData(data);
+  }
+  function isExtraUnlocked() {
+    return loadSaveData().clearedMain;
+  }
+  function isPhantasmUnlocked() {
+    const data = loadSaveData();
+    return data.clearedExtra && data.capturedSpells.length >= 60;
+  }
   // src/core/pacing.ts
   var STEP_MS = 1e3 / 60;
   var MAX_FRAME_DELTA_MS = 250;
@@ -9395,6 +9442,7 @@
       if (this.stageClear) return;
       this.stageClear = true;
       this.clearTimer = 1;
+      recordStageClear(this.stageNumber, this.mode);
     }
     isDialogueActive() {
       return !!this.dialogue && !this.dialogue.done;
@@ -9453,6 +9501,7 @@
         this.cherry.onSpellCapture();
         const tally = this.spellHistory.get(this.spellcard.id);
         if (tally) tally.got++;
+        recordSpellCapture(this.spellcard.id);
         this.bonusPopup = { bonus, timer: 280 };
         this.playSfx(33);
       }
@@ -10028,7 +10077,7 @@
       this.respawnClearFrames = 60;
       if (p.lives < 0) {
         this.gameOver = true;
-        if (this.mode === "arcade" && this.continuesUsed < 3) {
+        if (this.mode === "arcade" && this.stageNumber < 7 && this.continuesUsed < 3) {
           this.continueScreen = { cursor: 0 };
         }
       }
@@ -12659,7 +12708,9 @@
         audio.sfx("se_select00", 0.141, 12);
       }
       if (input.pressed.has("confirm")) {
-        if (MAIN_MENU_ITEMS[this.cursor].enabled) {
+        const isExtraItem = this.cursor === 1;
+        const canSelect = MAIN_MENU_ITEMS[this.cursor].enabled && (!isExtraItem || isExtraUnlocked());
+        if (canSelect) {
           audio.sfx("se_ok00", 0.316, 10);
           return this.cursor === 1 ? "confirm-extra" : this.cursor === 2 ? "confirm-practice" : this.cursor === 3 ? "confirm-replay" : "confirm";
         }
@@ -12673,28 +12724,25 @@
       this.items.forEach((runner, i) => {
         const frame = runner.spriteFrame();
         if (!frame) return;
+        const unlocked = i !== 1 || isExtraUnlocked();
         const focused = i === this.cursor;
-        if (focused) {
+        if (focused && unlocked) {
           r.drawAnmFrame(frame, 0, 0);
           drawCursorArrow(r, frame.vmX - 14, frame.vmY + frame.h / 2, frameCounter);
         } else {
           const gray = this.anm.sprites.get(this.anm.entries[ENTRY.mainMenu].spriteIds[2 * i + 1]);
           r.drawAnmFrame(gray ? withRect(frame, gray) : frame, 0, 0, gray ? {} : { alpha: 0.5 });
+          if (focused) drawCursorArrow(r, frame.vmX - 14, frame.vmY + frame.h / 2, frameCounter);
         }
       });
       hint(r, "Up/Down Move    Z Decide");
     }
   };
   var DifficultyMenu = class {
-    // extraMode: entered from "Extra Start" — offers Extra (stage 7) and
-    // Phantasm (stage 8) instead of the four main difficulties. The Extra
-    // banner is select01's script after Lunatic (-24); if absent the text
-    // labels below still identify the rows.
     constructor(anm, extraMode = false) {
       this.anm = anm;
       this.extraMode = extraMode;
       this.cursor = 1;
-      // Normal by default
       this.repeat = new KeyRepeater();
       const base = anm.entries[ENTRY.difficulty].spriteIds[0];
       const ids = extraMode ? [-24, -24] : [...DIFFICULTY_IDS];
@@ -12711,8 +12759,6 @@
       if (extraMode) this.cursor = 0;
       this.header = makeHeader(anm, 0);
     }
-    // The run difficulty index this menu's cursor stands for (Extra=4,
-    // Phantasm=5 in extraMode).
     resultDifficulty() {
       return this.extraMode ? 4 + this.cursor : this.cursor;
     }
@@ -12728,6 +12774,10 @@
         audio.sfx("se_select00", 0.141, 12);
       }
       if (input.pressed.has("confirm")) {
+        if (this.extraMode && this.cursor === 1 && !isPhantasmUnlocked()) {
+          audio.sfx("se_cancel00", 0.316, 11);
+          return null;
+        }
         audio.sfx("se_ok00", 0.316, 10);
         return "confirm";
       }
@@ -12743,15 +12793,16 @@
       if (this.extraMode) {
         const labels = ["Extra", "Phantasm"];
         labels.forEach((label, i) => {
+          const unlocked = i === 0 || isPhantasmUnlocked();
           const focused = i === this.cursor;
           const y = 200 + i * 56;
           const frame = this.items[i]?.spriteFrame();
           if (frame) {
-            r.drawAnmFrame(frame, 0, y - frame.vmY, focused ? { scaleMultiplier: 1.08 } : { alpha: 0.6 });
+            r.drawAnmFrame(frame, 0, y - frame.vmY, focused && unlocked ? { scaleMultiplier: 1.08 } : { alpha: unlocked ? 0.6 : 0.25 });
           }
           r.text(label, 260, y + (i === 1 ? 4 : 0), {
             size: 22,
-            color: focused ? "#ffe0f0" : "rgba(220,190,220,0.55)"
+            color: !unlocked ? "rgba(130,120,140,0.4)" : focused ? "#ffe0f0" : "rgba(220,190,220,0.55)"
           });
           if (focused) drawCursorArrow(r, 236, y + 10, frameCounter);
         });
