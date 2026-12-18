@@ -143,9 +143,13 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
+      function isEtamaMainSheet(srcLower) {
+        return srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower);
+      }
+
       function isItemSprite(srcLower, sx, sy, sw, sh) {
-        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-          if (sy >= 208) return true;
+        if (isEtamaMainSheet(srcLower)) {
+          if (sy >= 192) return true;
         }
         return false;
       }
@@ -160,12 +164,12 @@
         if (srcLower.indexOf('etama3') !== -1 || srcLower.indexOf('etama4') !== -1) {
           return 'laser';
         }
-        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-          if (sy >= 208) return null;
+        if (isEtamaMainSheet(srcLower)) {
+          if (sy >= 192) return null;
           if (sy >= 128 && sx >= 128 && sw >= 64) return null;
           if (sw === 8 && sh === 8 && sy === 120) return 'circle';
           if (sw === 16 && sh === 16 && (sy === 32 || sy === 48 || sy === 80 || sy === 128)) return 'circle';
-          if (sw === 32 && sh === 32 && (sy === 176 || sy === 208)) return 'circle';
+          if (sw === 32 && sh === 32 && sy === 176) return 'circle';
           if (sw === 16 && sh === 16 && (sy === 16 || sy === 144)) return 'rect';
           if (sw === 16 && sh === 16 && (sy === 0 || sy === 64 || sy === 96 || sy === 112)) return 'diamond';
           if (sw === 32 && sh === 32 && sy === 144) return 'diamond';
@@ -270,7 +274,7 @@
             var py = Math.floor(i / 4 / w);
 
             if (kind === 'bullet') {
-              if (py >= 208 && py < 256 && px < 160) continue;
+              if (py >= 192 && py < 256 && px < 192) continue;
               var r = d[i], g = d[i + 1], b = d[i + 2];
               var lum = 0.299 * r + 0.587 * g + 0.114 * b;
               var boost = Math.min(255, lum * 1.15 + 35);
