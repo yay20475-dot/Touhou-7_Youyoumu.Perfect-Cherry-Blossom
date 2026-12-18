@@ -143,56 +143,6 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
-      function isItemOrUiSprite(srcLower, sx, sy, sw, sh) {
-        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-          if (sy >= 224) return true;
-          if (sx >= 128 && sy < 128) return true;
-          if (sx >= 128 && sy >= 128 && sw >= 64) return true;
-        }
-        return false;
-      }
-
-      function isBulletSprite(srcLower, sx, sy, sw, sh) {
-        if (srcLower.indexOf('etama2') !== -1) return true;
-        if (srcLower.indexOf('etama3') !== -1 || srcLower.indexOf('etama4') !== -1) return true;
-        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
-          if (isItemOrUiSprite(srcLower, sx, sy, sw, sh)) return false;
-          if (sw <= 64 && sh <= 64) return true;
-        }
-        return false;
-      }
-
-      function drawCircleBullet(ctx, srcLower, dx, dy, dw, dh) {
-        var prevFill = ctx.fillStyle;
-        if (srcLower.indexOf('etama3') !== -1 || srcLower.indexOf('etama4') !== -1) {
-          ctx.fillStyle = '#4da6ff';
-          origFillRect.call(ctx, dx, dy, dw, dh);
-          if (dw > 2) {
-            ctx.fillStyle = '#ffffff';
-            origFillRect.call(ctx, dx + dw * 0.25, dy, dw * 0.5, dh);
-          }
-          ctx.fillStyle = prevFill;
-          return;
-        }
-
-        var cx = dx + dw / 2;
-        var cy = dy + dh / 2;
-        var r = Math.min(dw, dh) / 2;
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#4da6ff';
-        ctx.fill();
-
-        if (r > 1.5) {
-          ctx.beginPath();
-          ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-        }
-        ctx.fillStyle = prevFill;
-      }
-
       function buildRecoloredSheet(img, kind) {
         var cached = recoloredSheets.get(img);
         if (cached) return cached;
@@ -210,18 +160,15 @@
           for (var i = 0; i < d.length; i += 4) {
             var a = d[i + 3];
             if (a === 0) continue;
-            var px = (i / 4) % w;
-            var py = Math.floor(i / 4 / w);
             var r = d[i], g = d[i + 1], b = d[i + 2];
             var lum = 0.299 * r + 0.587 * g + 0.114 * b;
             if (kind === 'bullet') {
-              if (py >= 224 || (px >= 128 && py < 128)) continue;
               var boost = Math.min(255, lum * 1.15 + 35);
               d[i] = Math.min(255, Math.round(boost * 0.62));
               d[i + 1] = Math.min(255, Math.round(boost * 0.92 + 20));
               d[i + 2] = 255;
             } else if (kind === 'fairy') {
-              var rowBlock = Math.floor(py / 32);
+              var rowBlock = Math.floor(i / 4 / w / 32);
               if (rowBlock % 2 === 0) {
                 d[i] = Math.min(255, Math.round(lum * 1.1 + 95));
                 d[i + 1] = Math.min(255, Math.round(lum * 0.45 + 25));
@@ -278,22 +225,11 @@
       CanvasRenderingContext2D.prototype.drawImage = function(img) {
         if (isLowQuality && img) {
           if (img._isBgImg || isBlockedBgUrl(img.src)) return;
-          var srcLower = (img.src || '').toLowerCase();
           var kind = img._spriteKind;
-          if (!kind && srcLower) {
-            if (srcLower.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
-            else if (srcLower.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
-          }
-          if (kind === 'bullet' && arguments.length >= 9) {
-            var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
-            var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
-            if (isItemOrUiSprite(srcLower, sx, sy, sw, sh)) {
-              return origDrawImage.apply(this, arguments);
-            }
-            if (isBulletSprite(srcLower, sx, sy, sw, sh)) {
-              drawCircleBullet(this, srcLower, dx, dy, dw, dh);
-              return;
-            }
+          if (!kind && img.src) {
+            var s = img.src.toLowerCase();
+            if (s.indexOf('etama') !== -1) kind = img._spriteKind = 'bullet';
+            else if (s.indexOf('enm') !== -1) kind = img._spriteKind = 'fairy';
           }
           if (kind === 'bullet' || kind === 'fairy') {
             var sheet = buildRecoloredSheet(img, kind);
