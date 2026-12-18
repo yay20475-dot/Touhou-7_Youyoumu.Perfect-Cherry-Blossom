@@ -143,10 +143,18 @@
       var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
       var origFillRect = CanvasRenderingContext2D.prototype.fillRect;
 
+      function isItemSprite(srcLower, sx, sy, sw, sh) {
+        if (srcLower.indexOf('etama.png') !== -1 || /\/etama(\?|$)/.test(srcLower)) {
+          if (sy >= 224 && sw === 16 && sh === 16) return true;
+        }
+        return false;
+      }
+
       function getBulletShape(srcLower, sx, sy, sw, sh) {
         if (srcLower.indexOf('etama2') !== -1) {
           if (sy === 0 && sw === 64 && sh === 64) return 'circle';
           if (sy === 64 && sw === 32 && sh === 32) return 'oval';
+          if (sy >= 128) return 'oval';
           return 'diamond';
         }
         if (srcLower.indexOf('etama3') !== -1 || srcLower.indexOf('etama4') !== -1) {
@@ -339,6 +347,10 @@
           if (kind === 'bullet' && arguments.length >= 9) {
             var sx = arguments[1], sy = arguments[2], sw = arguments[3], sh = arguments[4];
             var dx = arguments[5], dy = arguments[6], dw = arguments[7], dh = arguments[8];
+
+            if (isItemSprite(srcLower, sx, sy, sw, sh)) {
+              return origDrawImage.apply(this, arguments);
+            }
 
             var shape = getBulletShape(srcLower, sx, sy, sw, sh);
             if (shape) {
