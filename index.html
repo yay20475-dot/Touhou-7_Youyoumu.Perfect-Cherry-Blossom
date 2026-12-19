@@ -94,6 +94,10 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      var fpsScale = 1.0;
+      var activeBufferSources = new Set();
+      var activeHtmlAudios = new Set();
+
       (function() {
         var audioContexts = [];
         var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
@@ -105,7 +109,39 @@
           };
           WrappedAudioContext.prototype = OrigAudioContext.prototype;
           window.AudioContext = window.webkitAudioContext = WrappedAudioContext;
+
+          var origCreateBufferSource = OrigAudioContext.prototype.createBufferSource;
+          if (origCreateBufferSource) {
+            OrigAudioContext.prototype.createBufferSource = function() {
+              var src = origCreateBufferSource.apply(this, arguments);
+              src._baseRate = 1.0;
+              src.playbackRate.value = fpsScale;
+              activeBufferSources.add(src);
+              src.addEventListener('ended', function() {
+                activeBufferSources.delete(src);
+              });
+              return src;
+            };
+          }
         }
+
+        var OrigAudio = window.Audio;
+        if (OrigAudio) {
+          window.Audio = function(url) {
+            var audio = url !== undefined ? new OrigAudio(url) : new OrigAudio();
+            audio.playbackRate = fpsScale;
+            activeHtmlAudios.add(audio);
+            return audio;
+          };
+          window.Audio.prototype = OrigAudio.prototype;
+        }
+
+        var origPlay = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+          this.playbackRate = fpsScale;
+          activeHtmlAudios.add(this);
+          return origPlay.apply(this, arguments);
+        };
 
         function unlockAudio() {
           for (var i = 0; i < audioContexts.length; i++) {
@@ -120,6 +156,24 @@
         window.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
         window.addEventListener('keydown', unlockAudio, { capture: true });
       })();
+
+      function syncAudioPlaybackRate(rate) {
+        activeBufferSources.forEach(function(src) {
+          try {
+            src.playbackRate.value = (src._baseRate || 1.0) * rate;
+          } catch (e) {}
+        });
+        activeHtmlAudios.forEach(function(audio) {
+          try {
+            audio.playbackRate = rate;
+          } catch (e) {}
+        });
+        document.querySelectorAll('audio, video').forEach(function(el) {
+          try {
+            el.playbackRate = rate;
+          } catch (e) {}
+        });
+      }
 
       var BLACK_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
       var BG_FILES = [
@@ -381,7 +435,7 @@
         return origFillRect.apply(this, arguments);
       };
 
-      var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
+      var origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
         var now = origPerfNow();
@@ -402,12 +456,20 @@
         });
       };
 
-      function updateFpsScale() {
+      function updateFpsScale(el) {
+        if (el && el.checked) {
+          ['lowFps1', 'lowFps2', 'lowFps3', 'highFps'].forEach(function(id) {
+            if (id !== el.id) document.getElementById(id).checked = false;
+          });
+        }
+
         if (document.getElementById('lowFps3').checked) fpsScale = 0.25;
         else if (document.getElementById('lowFps2').checked) fpsScale = 0.5;
         else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
         else if (document.getElementById('highFps').checked) fpsScale = 1.5;
         else fpsScale = 1.0;
+
+        syncAudioPlaybackRate(fpsScale);
       }
 
       var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
