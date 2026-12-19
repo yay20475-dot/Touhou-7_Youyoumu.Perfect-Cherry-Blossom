@@ -94,23 +94,116 @@
     <div id="app"><canvas id="game" width="640" height="480"></canvas></div>
 
     <script>
+      var fpsScale = 1.0;
+      var trackedAudioNodes = [];
+      var trackedMediaElements = [];
+      var trackedAudioContexts = [];
+
+      function syncAudioSpeed() {
+        for (var i = trackedAudioNodes.length - 1; i >= 0; i--) {
+          var node = trackedAudioNodes[i];
+          if (node && node.playbackRate) {
+            try {
+              node.playbackRate.value = fpsScale;
+            } catch (e) {}
+          }
+        }
+        for (var j = trackedMediaElements.length - 1; j >= 0; j--) {
+          var el = trackedMediaElements[j];
+          if (el) {
+            try {
+              el.playbackRate = fpsScale;
+            } catch (e) {}
+          }
+        }
+      }
+
       (function() {
-        var audioContexts = [];
         var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
         if (OrigAudioContext) {
+          var origCreateBufferSource = OrigAudioContext.prototype.createBufferSource;
+          if (origCreateBufferSource) {
+            OrigAudioContext.prototype.createBufferSource = function() {
+              var src = origCreateBufferSource.apply(this, arguments);
+              if (src && src.playbackRate) {
+                src.playbackRate.value = fpsScale;
+                trackedAudioNodes.push(src);
+                var origOnEnded = src.onended;
+                src.addEventListener('ended', function() {
+                  var idx = trackedAudioNodes.indexOf(src);
+                  if (idx !== -1) trackedAudioNodes.splice(idx, 1);
+                });
+              }
+              return src;
+            };
+          }
+
+          var origCreateMediaElementSource = OrigAudioContext.prototype.createMediaElementSource;
+          if (origCreateMediaElementSource) {
+            OrigAudioContext.prototype.createMediaElementSource = function(mediaElement) {
+              if (mediaElement) {
+                mediaElement.playbackRate = fpsScale;
+                if (trackedMediaElements.indexOf(mediaElement) === -1) {
+                  trackedMediaElements.push(mediaElement);
+                }
+              }
+              return origCreateMediaElementSource.apply(this, arguments);
+            };
+          }
+
+          var currentTimeDesc = Object.getOwnPropertyDescriptor(OrigAudioContext.prototype, 'currentTime');
+          if (currentTimeDesc && currentTimeDesc.get) {
+            Object.defineProperty(OrigAudioContext.prototype, 'currentTime', {
+              get: function() {
+                var realTime = currentTimeDesc.get.call(this);
+                if (this._lastRealAudioTime === undefined) {
+                  this._lastRealAudioTime = realTime;
+                  this._fakeAudioTime = realTime;
+                } else {
+                  this._fakeAudioTime += (realTime - this._lastRealAudioTime) * fpsScale;
+                  this._lastRealAudioTime = realTime;
+                }
+                return this._fakeAudioTime;
+              },
+              configurable: true
+            });
+          }
+
           var WrappedAudioContext = function(options) {
             var ctx = options !== undefined ? new OrigAudioContext(options) : new OrigAudioContext();
-            audioContexts.push(ctx);
+            trackedAudioContexts.push(ctx);
             return ctx;
           };
           WrappedAudioContext.prototype = OrigAudioContext.prototype;
           window.AudioContext = window.webkitAudioContext = WrappedAudioContext;
         }
 
+        var OrigAudio = window.Audio;
+        if (OrigAudio) {
+          window.Audio = function(src) {
+            var a = src !== undefined ? new OrigAudio(src) : new OrigAudio();
+            a.playbackRate = fpsScale;
+            trackedMediaElements.push(a);
+            return a;
+          };
+          window.Audio.prototype = OrigAudio.prototype;
+        }
+
+        var origMediaPlay = HTMLMediaElement.prototype.play;
+        if (origMediaPlay) {
+          HTMLMediaElement.prototype.play = function() {
+            this.playbackRate = fpsScale;
+            if (trackedMediaElements.indexOf(this) === -1) {
+              trackedMediaElements.push(this);
+            }
+            return origMediaPlay.apply(this, arguments);
+          };
+        }
+
         function unlockAudio() {
-          for (var i = 0; i < audioContexts.length; i++) {
-            if (audioContexts[i].state === 'suspended') {
-              audioContexts[i].resume().catch(function() {});
+          for (var i = 0; i < trackedAudioContexts.length; i++) {
+            if (trackedAudioContexts[i].state === 'suspended') {
+              trackedAudioContexts[i].resume().catch(function() {});
             }
           }
         }
@@ -381,7 +474,7 @@
         return origFillRect.apply(this, arguments);
       };
 
-      var fpsScale = 1.0, origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
+      var origPerfNow = performance.now.bind(performance), origDateNow = Date.now, origRAF = window.requestAnimationFrame.bind(window);
       var baseRealTime = origPerfNow(), baseFakeTime = baseRealTime, baseRealDate = origDateNow(), baseFakeDate = baseRealDate;
       performance.now = function() {
         var now = origPerfNow();
@@ -408,6 +501,7 @@
         else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
         else if (document.getElementById('highFps').checked) fpsScale = 1.5;
         else fpsScale = 1.0;
+        syncAudioSpeed();
       }
 
       var autoState = { 16: false, 90: false }, manualPressed = { 16: false, 90: false };
