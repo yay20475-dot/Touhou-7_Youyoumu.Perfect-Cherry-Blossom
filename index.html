@@ -128,7 +128,6 @@
               if (src && src.playbackRate) {
                 src.playbackRate.value = fpsScale;
                 trackedAudioNodes.push(src);
-                var origOnEnded = src.onended;
                 src.addEventListener('ended', function() {
                   var idx = trackedAudioNodes.indexOf(src);
                   if (idx !== -1) trackedAudioNodes.splice(idx, 1);
@@ -149,24 +148,6 @@
               }
               return origCreateMediaElementSource.apply(this, arguments);
             };
-          }
-
-          var currentTimeDesc = Object.getOwnPropertyDescriptor(OrigAudioContext.prototype, 'currentTime');
-          if (currentTimeDesc && currentTimeDesc.get) {
-            Object.defineProperty(OrigAudioContext.prototype, 'currentTime', {
-              get: function() {
-                var realTime = currentTimeDesc.get.call(this);
-                if (this._lastRealAudioTime === undefined) {
-                  this._lastRealAudioTime = realTime;
-                  this._fakeAudioTime = realTime;
-                } else {
-                  this._fakeAudioTime += (realTime - this._lastRealAudioTime) * fpsScale;
-                  this._lastRealAudioTime = realTime;
-                }
-                return this._fakeAudioTime;
-              },
-              configurable: true
-            });
           }
 
           var WrappedAudioContext = function(options) {
