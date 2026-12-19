@@ -456,13 +456,7 @@
         });
       };
 
-      function updateFpsScale(el) {
-        if (el && el.checked) {
-          ['lowFps1', 'lowFps2', 'lowFps3', 'highFps'].forEach(function(id) {
-            if (id !== el.id) document.getElementById(id).checked = false;
-          });
-        }
-
+      function updateFpsScale() {
         if (document.getElementById('lowFps3').checked) fpsScale = 0.25;
         else if (document.getElementById('lowFps2').checked) fpsScale = 0.5;
         else if (document.getElementById('lowFps1').checked) fpsScale = 0.75;
